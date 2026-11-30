@@ -2,7 +2,7 @@
 
 import asyncio
 import pytest
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 
 def _make_sample(
@@ -93,26 +93,26 @@ async def test_recommender_returns_none_on_insufficient_data():
 
 
 @pytest.mark.asyncio
-async def test_memory_leak_detected_on_sustained_growth():
-    """Memory leak should be detected when memory grows steadily over 6 hours."""
+@pytest.mark.parametrize("interval_minutes", [1, 6], ids=["dense-1m", "sparse-6m"])
+async def test_memory_leak_detected_on_sustained_growth(interval_minutes):
+    """The same six-hour rise must yield the same leak verdict and slope at either cadence."""
     from dri.core.storage import MetricsStorage
     from dri.core.recommender import ResourceRecommender
 
     storage = MetricsStorage(":memory:")
     await storage.init()
 
-    now = datetime.utcnow()
-    # Sustained growth: 20% → 80% over 6 hours (60 samples, 1 per 6 minutes)
-    for i in range(60):
-        memory = 20.0 + (60.0 * i / 60)
-        ts = now - timedelta(hours=6) + timedelta(minutes=i * 6)
+    start = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=6)
+    for minute in range(0, 361, interval_minutes):
+        memory = 20.0 + 10.0 * minute / 60
+        ts = start + timedelta(minutes=minute)
         await storage.save_metrics(_make_sample(memory=memory, ts=ts))
 
     rec = ResourceRecommender(storage)
     is_leak, slope = await rec.detect_memory_leak("abc123", window_hours=6.0)
 
     assert is_leak, f"Expected memory leak to be detected, slope={slope}"
-    assert slope > 0.5, f"Expected slope > 0.5 %/hr, got {slope}"
+    assert slope == pytest.approx(10.0)
 
     await storage.close()
 
