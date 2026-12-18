@@ -4,7 +4,7 @@ import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, Legend,
 } from 'recharts';
-import { api, type ContainerMetrics, type Recommendation, type ForecastData } from '../api/client';
+import { api, type HistoryPoint, type ContainerMetrics, type Recommendation, type ForecastData } from '../api/client';
 import { Spinner, MetricBar } from '../components/MetricsCard';
 import { usePolling } from '../hooks/usePolling';
 import { fmtBytes, fmtCoverage, trendBadgeClass } from '../utils/format';
@@ -13,26 +13,11 @@ import {
 } from '../components/icons';
 
 
-function TrendChart({ container, metric }: { container: ContainerMetrics; metric: 'cpu' | 'memory' }) {
-  // We have 4 moving-average points — plot them as a mini trend snapshot
-  const data =
-    metric === 'cpu'
-      ? [
-          { t: 'now',  v: container.cpu_percent },
-          { t: '5m',   v: container.cpu_percent_5m },
-          { t: '15m',  v: container.cpu_percent_15m },
-          { t: '60m',  v: container.cpu_percent_60m },
-        ]
-      : [
-          { t: 'now',  v: container.memory_percent },
-          { t: '5m',   v: container.memory_percent_5m },
-          { t: '15m',  v: container.memory_percent_15m },
-          { t: '60m',  v: container.memory_percent_60m },
-        ];
-
-  // Use CSS vars instead of raw hex — resolved at runtime via getComputedStyle where
-  // recharts needs a literal colour string. We reference the semantic token names
-  // so they stay in sync with the design system.
+function TrendChart({ history, metric }: { history: HistoryPoint[]; metric: 'cpu' | 'memory' }) {
+  const data = history.map(row => ({
+    t: new Date(row.timestamp).toLocaleTimeString(),
+    v: metric === 'cpu' ? row.cpu_percent : row.memory_percent,
+  }));
   const color = metric === 'cpu' ? 'var(--info)' : 'var(--ok)';
 
   return (
@@ -40,7 +25,7 @@ function TrendChart({ container, metric }: { container: ContainerMetrics; metric
       <LineChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: -20 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" />
         <XAxis dataKey="t" tick={{ fill: 'var(--text-muted)', fontSize: 11 }} />
-        <YAxis domain={[0, 100]} tick={{ fill: 'var(--text-muted)', fontSize: 11 }} unit="%" />
+        <YAxis domain={[0, metric === 'cpu' ? 'auto' : 100]} tick={{ fill: 'var(--text-muted)', fontSize: 11 }} unit="%" />
         <Tooltip
           contentStyle={{ background: 'var(--bg-surface)', border: '1px solid var(--border-accent)', borderRadius: 8 }}
           labelStyle={{ color: 'var(--text-primary)', fontWeight: 600 }}
@@ -65,6 +50,9 @@ interface ContainerDetailProps {
 }
 
 export default function ContainerDetail({ container, onClose }: ContainerDetailProps) {
+  const { data: history, error: historyError } = usePolling(
+    () => api.history(container.container_id), 30_000, [container.container_id],
+  );
   const [forecast, setForecast] = useState<ForecastData | null>(null);
   const [forecastLoading, setForecastLoading] = useState(false);
   const [forecastError, setForecastError] = useState<string | null>(null);
@@ -191,18 +179,18 @@ export default function ContainerDetail({ container, onClose }: ContainerDetailP
           </div>
         </div>
 
-        {/* 60m trend charts */}
+        {historyError && <div role="alert">{historyError}</div>}
         <div className="section-header" style={{ marginBottom: 12 }}>
-          <div className="section-title">60-Minute Moving Average Trend</div>
+          <div className="section-title">Last hour of usage</div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 28 }}>
           <div className="card" style={{ padding: 16 }}>
             <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 8 }}>CPU %</div>
-            <TrendChart container={container} metric="cpu" />
+            <TrendChart history={history ?? []} metric="cpu" />
           </div>
           <div className="card" style={{ padding: 16 }}>
             <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 8 }}>Memory %</div>
-            <TrendChart container={container} metric="memory" />
+            <TrendChart history={history ?? []} metric="memory" />
           </div>
         </div>
 

@@ -25,6 +25,12 @@ async function request<T>(path: string, params?: Record<string, string | number>
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
+export interface HistoryPoint {
+  timestamp: string;
+  cpu_percent: number;
+  memory_percent: number;
+}
+
 export interface HealthData {
   status: string;
   version: string;
@@ -276,6 +282,8 @@ export const api = {
     request<LogsData>(`/api/v1/logs/${encodeURIComponent(container_id)}`, { minutes, limit, ...(level ? { level } : {}) }),
   explain: (container_id: string, window_minutes = 10) =>
     request<ExplainData>(`/api/v1/containers/${encodeURIComponent(container_id)}/explain`, { window_minutes }),
+  history: (id: string) =>
+    request<HistoryPoint[]>(`/api/v1/metrics/${encodeURIComponent(id)}/history`),
   health: () => request<HealthData>('/api/v1/health'),
   metrics: (container_id?: string) =>
     request<MetricsList>('/api/v1/metrics', container_id ? { container_id } : undefined),

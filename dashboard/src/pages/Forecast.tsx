@@ -1,9 +1,10 @@
+import { buildChartData } from '../utils/history';
 import { useState } from 'react';
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
   ReferenceLine, ResponsiveContainer, Legend,
 } from 'recharts';
-import { api, type ForecastData, type ContainerMetrics } from '../api/client';
+import { api, type ForecastData } from '../api/client';
 import { usePolling } from '../hooks/usePolling';
 import { usePollingInterval } from '../hooks/PollingContext';
 import { Spinner, ErrorBanner } from '../components/MetricsCard';
@@ -14,35 +15,6 @@ const METRIC_OPTIONS: { value: string; label: string }[] = [
   { value: 'memory_percent', label: 'Memory %' },
   { value: 'cpu_percent',    label: 'CPU %' },
 ];
-
-function buildChartData(
-  containers: ContainerMetrics[],
-  selectedId: string,
-  forecast: ForecastData | null,
-): { name: string; actual?: number; predicted?: number; low?: number; high?: number }[] {
-  const container = containers.find(c => c.container_id === selectedId);
-  if (!container) return [];
-
-  const history = [
-    { name: 'now',    actual: forecast?.metric === 'cpu_percent' ? container.cpu_percent    : container.memory_percent    },
-    { name: '5m avg', actual: forecast?.metric === 'cpu_percent' ? container.cpu_percent_5m : container.memory_percent_5m },
-    { name: '15m avg',actual: forecast?.metric === 'cpu_percent' ? container.cpu_percent_15m: container.memory_percent_15m },
-    { name: '60m avg',actual: forecast?.metric === 'cpu_percent' ? container.cpu_percent_60m: container.memory_percent_60m },
-  ];
-
-  if (!forecast) return history;
-
-  const horizonLabel = `+${forecast.horizon_hours}h`;
-  return [
-    ...history,
-    {
-      name: horizonLabel,
-      predicted: forecast.predicted_value,
-      low: forecast.confidence_low,
-      high: forecast.confidence_high,
-    },
-  ];
-}
 
 // Shared select field style for the segmented control bar
 const segFieldStyle: React.CSSProperties = {
@@ -84,7 +56,10 @@ export default function Forecast() {
     }
   }
 
-  const chartData = buildChartData(containers, selectedId, forecastData);
+  const { data: history, error: historyError } = usePolling(async () => ({
+    id: selectedId, rows: selectedId ? await api.history(selectedId) : [],
+  }), intervalMs, [selectedId]);
+  const chartData = buildChartData(history?.id === selectedId ? history.rows : [], metric, forecastData);
   const metricLabel = METRIC_OPTIONS.find(m => m.value === metric)?.label ?? metric;
 
   return (
@@ -181,6 +156,7 @@ export default function Forecast() {
         </div>
 
         {forecastError && <ErrorBanner message={forecastError} />}
+        {historyError && <ErrorBanner message={historyError} />}
         {forecastLoading && <Spinner />}
 
         {/* Chart */}
@@ -211,7 +187,7 @@ export default function Forecast() {
                 <AreaChart data={chartData} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" />
                   <XAxis dataKey="name" tick={{ fill: 'var(--text-muted)', fontSize: 11 }} />
-                  <YAxis domain={[0, 100]} tick={{ fill: 'var(--text-muted)', fontSize: 11 }} unit="%" />
+                  <YAxis domain={[0, metric === 'cpu_percent' ? 'auto' : 100]} tick={{ fill: 'var(--text-muted)', fontSize: 11 }} unit="%" />
                   <Tooltip
                     contentStyle={{ background: 'var(--bg-surface)', border: '1px solid var(--border-accent)', borderRadius: 8 }}
                     labelStyle={{ color: 'var(--text-primary)', fontWeight: 600 }}
