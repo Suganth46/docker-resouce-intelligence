@@ -69,3 +69,37 @@ async def test_pending_actions(agent, case):
     assert states[-1] == "pending"
     if case == "approve":
         assert states == ["executed", "executing", "approved", "pending"]
+
+
+@pytest.mark.parametrize("automatic", [False, True])
+async def test_restore_once_and_suppress_repeated_change(agent, automatic):
+    from dri.actions.throttle import ThrottleAction
+    from dri.events.listener import ContainerEvent
+    from tests.test_actions import _make_container
+
+    container = _make_container()
+    agent.docker_client.containers.get.return_value = container
+    agent.throttle_action = ThrottleAction(agent.docker_client, storage=agent.storage)
+    agent.config.mode = "enforce"
+    agent.config.actions.throttle.cpu_shares = 256
+    rule = agent.config.global_policy.rules[0]
+    rule.metric, rule.action = "cpu", "throttle"
+    metrics = _make_agg_metrics()
+    metrics.cpu_percent = 95
+    alert, = await agent.policy_engine.evaluate(metrics)
+    await agent._handle_alert_action(alert)
+    assert container.attrs["HostConfig"]["CpuShares"] == 256
+    await agent.decisions.observe(ContainerEvent({"Action": "health_status: healthy",
+                                                  "Actor": {"ID": "abc123"}}))
+    assert container.update.call_count == 1
+    if automatic:
+        await agent.decisions.observe(ContainerEvent({"Action": "oom", "Actor": {"ID": "abc123"}}))
+    else:
+        await agent.decisions.rollback(alert.alert_id, "operator")
+    assert container.attrs["HostConfig"]["CpuShares"] == 1024
+    with pytest.raises(ValueError):
+        await agent.decisions.rollback(alert.alert_id, "operator")
+    await agent.decisions.propose(alert)
+    assert container.update.call_count == 2
+    assert (await agent.storage.get_recent_actions())[0].action_type == "rollback"
+    assert (await agent.storage.audit(state="rolled_back"))[0]["reason"] == ("oom" if automatic else "manual")

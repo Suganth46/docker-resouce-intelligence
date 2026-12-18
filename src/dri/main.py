@@ -118,6 +118,7 @@ class DRIAgent:
             # Storage — backend determined by config flag
             self.storage = _create_storage(self.config.storage)
             await self.storage.init()
+            await self.decisions.recover()
 
             if self.config.logs.enabled:
                 llm = self.config.logs.llm
@@ -252,6 +253,10 @@ class DRIAgent:
 
         if self.storage:
             await self.storage.save_event(event)
+        try:
+            await self.decisions.observe(event)
+        except ValueError as exc:
+            logger_module.warning(f"Automatic rollback unavailable: {exc}")
 
     def _mark_container_stopped(self, container_id: str) -> None:
         if self.aggregator:
@@ -421,6 +426,7 @@ class DRIAgent:
             if cid != metrics.container_id or self.policy_engine.throttle_breached(metrics, resource):
                 continue
             result = await self.throttle_action.restore(cid, resource)
+            await self.decisions.cleared(cid, resource, result["success"])
             if result["success"]:
                 # A new episode may begin inside the previous action cooldown.
                 for key in list(self._action_cooldowns):

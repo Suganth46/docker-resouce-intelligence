@@ -270,7 +270,7 @@ export interface EventsData {
 
 export interface Decision {
   timestamp: string; action_id: string; container_name: string; action: string;
-  reason: string; actor: string; state: string; parameters?: Record<string, unknown>;
+  reason: string; actor: string; state: string; previous?: Record<string, unknown>; parameters?: Record<string, unknown>;
 }
 
 export const api = {
