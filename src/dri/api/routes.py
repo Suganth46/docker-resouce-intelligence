@@ -143,6 +143,20 @@ async def get_metrics(
         )
 
 
+@router.get("/insights/{container_id}/timeline")
+async def incident_timeline(container_id: str, start: datetime, end: datetime,
+                            source: Optional[str] = None, limit: int = Query(500, ge=1, le=2000)):
+    import asyncio
+    from ..core.timeline import SOURCES, timeline
+
+    if not start.tzinfo or not end.tzinfo or end <= start or (source and source not in SOURCES):
+        raise HTTPException(422, "Use an increasing time range with offsets and a valid source")
+    return await asyncio.to_thread(
+        timeline, storage, container_id, start.astimezone(timezone.utc).replace(tzinfo=None),
+        end.astimezone(timezone.utc).replace(tzinfo=None), source, limit,
+    )
+
+
 @router.get("/insights/savings")
 async def savings_report():
     from ..core.insights import savings

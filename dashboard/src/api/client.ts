@@ -290,6 +290,13 @@ export const api = {
     request<LogsData>(`/api/v1/logs/${encodeURIComponent(container_id)}`, { minutes, limit, ...(level ? { level } : {}) }),
   explain: (container_id: string, window_minutes = 10) =>
     request<ExplainData>(`/api/v1/containers/${encodeURIComponent(container_id)}/explain`, { window_minutes }),
+  timeline: (id: string, minutes: number, source: string) => {
+    const end = Date.now();
+    return request<{ source: string; timestamp: string; detail: string }[]>(
+      `/api/v1/insights/${encodeURIComponent(id)}/timeline`, {
+        source, start: new Date(end - minutes * 60000).toISOString(), end: new Date(end).toISOString(),
+      });
+  },
   savings: () => request<Savings>('/api/v1/insights/savings'),
   replay: (id: string, cpu_pct: number, memory_bytes: number, minutes: number) =>
     request<Replay>(`/api/v1/insights/${encodeURIComponent(id)}/replay`, { cpu_pct, memory_bytes, minutes }),
