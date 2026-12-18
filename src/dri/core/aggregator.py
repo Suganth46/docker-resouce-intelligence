@@ -83,7 +83,7 @@ class MetricsAggregator:
             ``cpu_percent`` / ``memory_percent`` attributes.
         """
         cutoff = datetime.now(timezone.utc) - timedelta(minutes=minutes)
-        window = self._get_window(container_id)
+        window = self._windows.get(container_id, ())
 
         # Fast path: deque covers the whole window
         if window and window[0].timestamp <= cutoff:
@@ -281,7 +281,7 @@ class MetricsAggregator:
         Returns:
             AggregatedMetrics or None if insufficient data
         """
-        window = self._get_window(container_id)
+        window = self._windows.get(container_id, ())
         if not window:
             return None
 

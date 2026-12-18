@@ -651,8 +651,8 @@ class DRIAgent:
             self.running = False
             loop.call_soon_threadsafe(stop_requested.set)
 
-        signal.signal(signal.SIGTERM, signal_handler)
-        signal.signal(signal.SIGINT, signal_handler)
+        old_term = signal.signal(signal.SIGTERM, signal_handler)
+        old_int = signal.signal(signal.SIGINT, signal_handler)
 
         try:
             # Concurrently run all agent loops + the HTTP API server
@@ -695,7 +695,11 @@ class DRIAgent:
         except Exception as e:
             logger_module.error(f"Agent error: {e}")
         finally:
-            await self.shutdown()
+            try:
+                await self.shutdown()
+            finally:
+                signal.signal(signal.SIGINT, old_int)
+                signal.signal(signal.SIGTERM, old_term)
 
     async def shutdown(self) -> None:
         """Shutdown the agent gracefully."""
