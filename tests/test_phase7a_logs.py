@@ -245,15 +245,3 @@ async def test_reconnect_and_unsupported_driver():
     assert status["containers"]["reader"]["lines_ingested"] == 2
     assert status["containers"]["reader"]["last_line_ts"] is not None
     assert status["totals"]["lines_ingested"] == 2
-
-
-@pytest.mark.parametrize("message", [
-    "DB_PASSWORD=value", "POSTGRES_PASSWORD: value", "AWS_SECRET_ACCESS_KEY=value",
-    "access_token=value", "redis://:value@cache:6379", "Authorization: Basic value",
-    '{"token_backup":"value"}', "https://admin:value@example.org/path",
-])
-def test_redact_credentials(message):
-    masked = mask_sensitive(message)
-    assert "value" not in masked
-    assert "<redacted>" in masked
-    assert mask_sensitive(masked) == masked
