@@ -2,6 +2,7 @@
 
 import asyncio
 import signal
+import os
 import sys
 import uuid
 from datetime import datetime, timezone
@@ -59,7 +60,8 @@ def _create_storage(cfg: StorageConfig) -> StorageBackend:
 class DRIAgent:
     """Main Docker Resource Intelligence agent."""
 
-    def __init__(self, config: DRIConfig):
+    def __init__(self, config: DRIConfig, config_path: Optional[str] = None):
+        self.config_path = config_path
         """
         Initialize DRI agent.
 
@@ -638,6 +640,14 @@ class DRIAgent:
             except Exception as e:
                 logger_module.error(f"Container status poll error: {e}")
 
+    async def _reload_policies(self, candidate: DRIConfig) -> None:
+        """Publish only live policy fields, preserving startup overrides."""
+        fields = ("global_policy", "container_policies", "alert_renotify_seconds")
+        updated = self.config.model_copy(update={k: getattr(candidate, k) for k in fields})
+        if self.policy_engine:
+            self.policy_engine.update_config(updated)
+        self.config = updated
+
     async def run(self) -> None:
         """Run the DRI agent."""
         self.running = True
@@ -665,6 +675,8 @@ class DRIAgent:
                 self._container_status_loop(),
             ]
 
+            if self.config_path:
+                tasks.append(watch_config(self.config_path, self._reload_policies))
             if self.root_cause:
                 tasks.append(self.root_cause.run())
             if self.log_collector:
@@ -734,6 +746,13 @@ class DRIAgent:
             logger_module.error(f"Shutdown error: {e}")
 
 
+def runtime_config(path, port=None, level=None):
+    data = load_config(path).model_dump()
+    data["api"]["port"] = port if port is not None else os.getenv("DRI_API_PORT", data["api"]["port"])
+    data["log_level"] = level or os.getenv("DRI_LOG_LEVEL", data["log_level"])
+    return DRIConfig.model_validate(data)
+
+
 async def main():
     """Main entry point."""
     import argparse
@@ -742,42 +761,32 @@ async def main():
     parser.add_argument(
         "--config",
         help="Path to configuration file",
-        default="config/config.yaml",
+        default=os.getenv("DRI_CONFIG", "config/config.yaml"),
     )
     parser.add_argument(
         "--log-level",
         help="Logging level",
-        default="INFO",
+        default=None,
         choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
     )
     parser.add_argument(
         "--api-port",
         help="API server port",
         type=int,
-        default=8000,
+        default=None,
     )
 
     args = parser.parse_args()
 
-    # DRI_LOG_LEVEL env var overrides --log-level default (but CLI wins over env)
-    import os
-    log_level = args.log_level
-    if log_level == "INFO":  # i.e. user didn't explicitly pass --log-level
-        log_level = os.environ.get("DRI_LOG_LEVEL", "INFO")
-
-    # Load configuration first so log_json / log_file from config are applied
-    config = load_config(args.config)
-    config.api.port = args.api_port
-
-    # Re-apply logging with config values (config wins for json/file settings)
+    config = runtime_config(args.config, args.api_port, args.log_level)
     setup_logging(
-        level=config.log_level if config.log_level else log_level,
+        level=config.log_level,
         json_format=config.log_json,
         log_file=config.log_file,
     )
 
     # Initialize and run agent
-    agent = DRIAgent(config)
+    agent = DRIAgent(config, args.config)
     await agent.initialize()
     await agent.run()
 

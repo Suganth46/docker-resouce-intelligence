@@ -38,7 +38,11 @@ POLICY_METRICS = {
 }
 
 
-class ThresholdRule(BaseModel):
+class ConfigModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+
+
+class ThresholdRule(ConfigModel):
     """Threshold rule for policy evaluation."""
     metric: str
     operator: str  # ">", "<", ">="
@@ -68,7 +72,7 @@ class ThresholdRule(BaseModel):
         return v
 
 
-class ContainerPolicy(BaseModel):
+class ContainerPolicy(ConfigModel):
     """Policy for a container or image."""
     name: str
     selector: Dict[Literal["image", "container_id"], str] = Field(default_factory=dict)
@@ -104,7 +108,7 @@ def throttle_resource(metric: str) -> Optional[str]:
     return None
 
 
-class ThrottleConfig(BaseModel):
+class ThrottleConfig(ConfigModel):
     """CPU/Memory throttling configuration."""
     cpu_shares: Optional[int] = None
     cpu_quota: Optional[int] = None  # microseconds
@@ -112,7 +116,7 @@ class ThrottleConfig(BaseModel):
     memory_reservation: Optional[str] = None
 
 
-class ActionConfig(BaseModel):
+class ActionConfig(ConfigModel):
     """Configuration for actions."""
     throttle: ThrottleConfig = Field(default_factory=ThrottleConfig)
     isolate_cpuset: Optional[str] = None  # e.g., "0-1"
@@ -120,20 +124,13 @@ class ActionConfig(BaseModel):
     restart_grace_period: int = 30  # seconds
 
 
-class StorageConfig(BaseModel):
+class StorageConfig(ConfigModel):
     """Storage backend configuration."""
     backend: str = "sqlite"
     
     sqlite_path: str = "/var/lib/dri/metrics.db"
     # Must be >= recommender lookback_days * 24; default matches 7-day lookback.
     retention_hours: int = 168
-
-    # Reserved for planned InfluxDB export.
-    influxdb_enabled: bool = False
-    influxdb_url: Optional[str] = None
-    influxdb_token: Optional[str] = None
-    influxdb_org: Optional[str] = None
-    influxdb_bucket: Optional[str] = None
 
     # TimescaleDB (optional alternative backend — Phase 6 spike)
     # Enable by setting backend: "timescaledb" and providing a DSN.
@@ -150,17 +147,17 @@ class StorageConfig(BaseModel):
         return v
 
 
-class APIConfig(BaseModel):
+class APIConfig(ConfigModel):
     """HTTP API configuration."""
     host: str = "0.0.0.0"
-    port: int = 8000
+    port: int = Field(8000, ge=1, le=65535)
     enable_cors: bool = True
     allowed_origins: List[str] = Field(default_factory=lambda: ["*"])
     prometheus_metrics: bool = True
     api_key: Optional[str] = None
 
 
-class LLMConfig(BaseModel):
+class LLMConfig(ConfigModel):
     enabled: bool = False
     provider: Literal["ollama"] = "ollama"
     base_url: str = "http://ollama:11434"
@@ -183,7 +180,7 @@ class LLMConfig(BaseModel):
         return value
 
 
-class LogConfig(BaseModel):
+class LogConfig(ConfigModel):
     llm: LLMConfig = Field(default_factory=LLMConfig)
     memory_growth_pct: float = Field(5, gt=0)
     cpu_saturation_pct: float = Field(100, gt=0)
@@ -211,7 +208,7 @@ class LogConfig(BaseModel):
         return patterns
 
 
-class RecommenderConfig(BaseModel):
+class RecommenderConfig(ConfigModel):
     """Configurable thresholds for long-term memory trend confidence."""
     leak_slope_threshold_pct_per_hour: float = Field(0.5, ge=0.0)
     trend_min_elapsed_minutes: float = Field(30.0, ge=0.0)
@@ -220,7 +217,7 @@ class RecommenderConfig(BaseModel):
     trend_window_width_minutes: int = Field(10, ge=1)
 
 
-class DRIConfig(BaseModel):
+class DRIConfig(ConfigModel):
     """Main DRI configuration."""
     model_config = ConfigDict(hide_input_in_errors=True)
     log_level: str = "INFO"
@@ -321,7 +318,7 @@ async def watch_config(
         check_interval: Check interval in seconds
     """
     config_file = Path(config_path)
-    last_mtime = config_file.stat().st_mtime if config_file.exists() else 0
+    last_mtime = config_file.stat().st_mtime_ns if config_file.exists() else 0
 
     while True:
         try:
@@ -330,8 +327,8 @@ async def watch_config(
             if not config_file.exists():
                 continue
 
-            current_mtime = config_file.stat().st_mtime
-            if current_mtime > last_mtime:
+            current_mtime = config_file.stat().st_mtime_ns
+            if current_mtime != last_mtime:
                 logger.info(f"Config file changed, reloading...")
                 try:
                     new_config = load_config(str(config_file))
