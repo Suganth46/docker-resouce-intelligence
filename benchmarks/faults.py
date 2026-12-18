@@ -20,7 +20,7 @@ SCENARIOS = {
     "memory": "a=[]\nfor _ in range(30): a.append(bytearray(1024**2)); time.sleep(.5)\ntime.sleep(15)",
     "cpu": "end=time.monotonic()+20\nwhile time.monotonic()<end: pass",
     "crash": "time.sleep(3); sys.exit(1)",
-    "oom": "time.sleep(4); a=bytearray(96*1024**2)",
+    "oom": "time.sleep(4); a=bytearray(96*1024**2); a[::4096]=bytes([1])*(len(a)//4096)",
     "errors": "for _ in range(120): print('ERROR request failed', flush=True); time.sleep(.1)\ntime.sleep(15)",
 }
 EXPECTED = {"cpu": {"cpu"}, "memory": {"memory"}, "errors": {"log_errors_1m"},
@@ -78,7 +78,7 @@ def run(client, scenario):
         end = utc()
         container.reload()
         if scenario == "oom" and not container.attrs["State"]["OOMKilled"]:
-            raise RuntimeError("OOM scenario did not trigger Docker OOMKilled")
+            raise RuntimeError(f"Expected OOMKilled, observed {container.attrs['State']}")
         if scenario == "crash" and container.attrs["RestartCount"] < 2:
             raise RuntimeError("Crash loop did not restart")
         alerts = []
