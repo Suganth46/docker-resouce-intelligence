@@ -661,8 +661,6 @@ class DRIAgent:
                 self._container_status_loop(),
             ]
 
-            if self.storage:
-                tasks.append(self._retention_loop())
             if self.root_cause:
                 tasks.append(self.root_cause.run())
             if self.log_collector:
@@ -674,6 +672,9 @@ class DRIAgent:
                     f"{self.config.api.host}:{self.config.api.port}"
                 )
                 tasks.append(self.api_server.start())
+
+            if self.storage:
+                tasks.append(self._retention_loop())
 
             services = [asyncio.create_task(task) for task in tasks]
             group = asyncio.gather(*services)
