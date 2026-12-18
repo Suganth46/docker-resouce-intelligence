@@ -1,4 +1,4 @@
-"""SQLite storage backend for DRI metrics, alerts, actions, and caches."""
+"""Shared SQLAlchemy storage and SQLite setup for DRI metrics, alerts, actions, and caches."""
 
 import asyncio
 import json
@@ -14,6 +14,7 @@ from sqlalchemy import (
     String,
     Float,
     Integer,
+    BigInteger,
     DateTime,
     Boolean,
     Text,
@@ -56,13 +57,13 @@ class MetricsSample(Base):
     container_name = Column(String(256))
     timestamp = Column(DateTime, nullable=False)
     cpu_percent = Column(Float)
-    memory_usage = Column(Integer)
-    memory_limit = Column(Integer)
+    memory_usage = Column(BigInteger)
+    memory_limit = Column(BigInteger)
     memory_percent = Column(Float)
-    net_io_in = Column(Integer)
-    net_io_out = Column(Integer)
-    block_io_read = Column(Integer)
-    block_io_write = Column(Integer)
+    net_io_in = Column(BigInteger)
+    net_io_out = Column(BigInteger)
+    block_io_read = Column(BigInteger)
+    block_io_write = Column(BigInteger)
     pids = Column(Integer)
 
     # Composite index on the two columns used in every query's WHERE/ORDER BY.
@@ -160,66 +161,8 @@ class ForecastCache(Base):
     payload = Column(Text, nullable=False)  # JSON blob
 
 
-class SqliteStorage(StorageBackend):
-    """SQLite storage backend for metrics and alerts."""
-
-    def __init__(self, db_path: str = "metrics.db"):
-        """
-        Initialize storage backend.
-
-        Args:
-            db_path: Path to SQLite database file, or ":memory:" for in-memory testing
-        """
-        self._in_memory = db_path == ":memory:"
-        if not self._in_memory:
-            self.db_path = Path(db_path)
-            self.db_path.parent.mkdir(parents=True, exist_ok=True)
-            db_url = f"sqlite:///{self.db_path}"
-            connect_args: dict = {"check_same_thread": False}
-        else:
-            self.db_path = Path(":memory:")
-            # Use a shared in-memory DB so all sessions share the same connection
-            db_url = "sqlite:///:memory:"
-            connect_args = {"check_same_thread": False}
-
-        self.engine = create_engine(
-            db_url,
-            connect_args=connect_args,
-            echo=False,
-            # For in-memory, use StaticPool so all sessions share one connection
-            **({
-                "poolclass": __import__(
-                    'sqlalchemy.pool', fromlist=['StaticPool']
-                ).StaticPool
-            } if self._in_memory else {}),
-        )
-
-        # Enable WAL mode for better concurrency (skip for in-memory)
-        if not self._in_memory:
-            @event.listens_for(self.engine, "connect")
-            def set_sqlite_pragma(dbapi_conn: Any, connection_record: Any) -> None:
-                cursor = dbapi_conn.cursor()
-                cursor.execute("PRAGMA journal_mode=WAL")
-                cursor.execute("PRAGMA synchronous=NORMAL")
-                cursor.close()
-
-        self.SessionLocal = sessionmaker(bind=self.engine)
-        self._initialized = False
-
-    async def init(self) -> None:
-        """Initialize database schema."""
-        loop = asyncio.get_running_loop()
-
-        def _create_tables() -> None:
-            Base.metadata.create_all(self.engine)
-
-        try:
-            await loop.run_in_executor(None, _create_tables)
-            self._initialized = True
-            logger.info(f"Storage initialized at {self.db_path}")
-        except Exception as e:
-            logger.error(f"Failed to initialize storage: {e}")
-            raise
+class SQLStorage(StorageBackend):
+    """Shared storage operations. Each backend provides an engine and session factory."""
 
     async def close(self) -> None:
         """Close database connection."""
@@ -752,6 +695,67 @@ class SqliteStorage(StorageBackend):
                 )
                 return None
 
+
+class SqliteStorage(SQLStorage):
+    """Shared SQLAlchemy storage and SQLite setup for metrics and alerts."""
+
+    def __init__(self, db_path: str = "metrics.db"):
+        """
+        Initialize storage backend.
+
+        Args:
+            db_path: Path to SQLite database file, or ":memory:" for in-memory testing
+        """
+        self._in_memory = db_path == ":memory:"
+        if not self._in_memory:
+            self.db_path = Path(db_path)
+            self.db_path.parent.mkdir(parents=True, exist_ok=True)
+            db_url = f"sqlite:///{self.db_path}"
+            connect_args: dict = {"check_same_thread": False}
+        else:
+            self.db_path = Path(":memory:")
+            # Use a shared in-memory DB so all sessions share the same connection
+            db_url = "sqlite:///:memory:"
+            connect_args = {"check_same_thread": False}
+
+        self.engine = create_engine(
+            db_url,
+            connect_args=connect_args,
+            echo=False,
+            # For in-memory, use StaticPool so all sessions share one connection
+            **({
+                "poolclass": __import__(
+                    'sqlalchemy.pool', fromlist=['StaticPool']
+                ).StaticPool
+            } if self._in_memory else {}),
+        )
+
+        # Enable WAL mode for better concurrency (skip for in-memory)
+        if not self._in_memory:
+            @event.listens_for(self.engine, "connect")
+            def set_sqlite_pragma(dbapi_conn: Any, connection_record: Any) -> None:
+                cursor = dbapi_conn.cursor()
+                cursor.execute("PRAGMA journal_mode=WAL")
+                cursor.execute("PRAGMA synchronous=NORMAL")
+                cursor.close()
+
+        self.SessionLocal = sessionmaker(bind=self.engine)
+        self._initialized = False
+
+    async def init(self) -> None:
+        """Initialize database schema."""
+        loop = asyncio.get_running_loop()
+
+        def _create_tables() -> None:
+            Base.metadata.create_all(self.engine)
+
+        try:
+            await loop.run_in_executor(None, _create_tables)
+            self._initialized = True
+            logger.info(f"Storage initialized at {self.db_path}")
+        except Exception as e:
+            logger.error(f"Failed to initialize storage: {e}")
+            raise
 
 # ---------------------------------------------------------------------------
 # Backward-compatibility alias
