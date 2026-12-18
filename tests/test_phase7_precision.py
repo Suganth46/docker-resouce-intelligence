@@ -92,3 +92,14 @@ def test_info_sharing_a_normalized_warning_template_does_not_surge():
     r.line('message "INFO ready"', 60)
     for _ in range(2):
         assert r.stats().anomaly is None
+
+
+async def test_explanation_does_not_count_as_surge_sample():
+    replay = Replay("worker")
+    for _ in range(8):
+        replay.line("WARN slow")
+        replay.now += timedelta(minutes=5)
+    replay.line("WARN slow", 60)
+    await replay.analyzer.explain("abc")
+    assert replay.stats().anomaly is None
+    assert replay.stats().anomaly == "log_template_surge"
