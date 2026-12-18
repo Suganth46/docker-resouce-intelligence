@@ -29,6 +29,7 @@ from ..utils.metrics import ContainerMetrics, AggregatedMetrics, Alert, Action
 from .log_window import LogWindow, read_log_window
 from .throttle_state import throttle_table, read_pending, write_pending
 from .storage_base import StorageBackend
+from .migrations import migrate
 
 logger = get_logger("storage")
 
@@ -760,7 +761,8 @@ class SqliteStorage(SQLStorage):
         loop = asyncio.get_running_loop()
 
         def _create_tables() -> None:
-            Base.metadata.create_all(self.engine)
+            with self.engine.begin() as conn:
+                migrate(conn, Base.metadata)
 
         try:
             await loop.run_in_executor(None, _create_tables)

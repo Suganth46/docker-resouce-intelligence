@@ -8,6 +8,7 @@ from sqlalchemy.orm import sessionmaker
 
 from ..utils.logger import get_logger
 from .storage import Base, MetricsSample, SQLStorage
+from .migrations import migrate
 
 logger = get_logger("storage_timescale")
 
@@ -40,11 +41,8 @@ class TimescaleStorage(SQLStorage):
         loop = asyncio.get_running_loop()
 
         def _init_db() -> None:
-            # Create all tables
-            Base.metadata.create_all(self.engine)
-
-            # Setup TimescaleDB hypertable
             with self.engine.begin() as conn:
+                migrate(conn, Base.metadata)
                 conn.execute(sa.text(
                     "SELECT create_hypertable('metrics_samples', 'timestamp', "
                     "if_not_exists => TRUE)"

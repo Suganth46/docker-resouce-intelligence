@@ -22,7 +22,7 @@ def test_postgres_byte_counters():
 
 
 async def test_hypertable_creation_failure_aborts_startup(monkeypatch):
-    monkeypatch.setattr(Base.metadata, "create_all", MagicMock())
+    monkeypatch.setattr("dri.core.storage_timescale.migrate", MagicMock())
     storage = TimescaleStorage("sqlite://")
     storage.engine = MagicMock()
     connection = storage.engine.begin.return_value.__enter__.return_value
