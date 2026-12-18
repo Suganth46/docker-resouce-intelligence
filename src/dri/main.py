@@ -27,6 +27,7 @@ from .api.server import DRIAPIServer
 from .utils.logger import setup_logging, get_logger
 from .utils.metrics import Action, AggregatedMetrics
 from .utils.webhooks import WebhookDispatcher
+from .utils.notifications import Notifications
 
 logger_module = get_logger("main")
 
@@ -77,6 +78,7 @@ class DRIAgent:
         self.event_listener: Optional[DockerEventListener] = None
         self.api_server: Optional[DRIAPIServer] = None
         self.webhook_dispatcher: Optional[WebhookDispatcher] = None
+        self.notifications = Notifications()
 
         # Action handlers
         self.throttle_action: Optional[ThrottleAction] = None
@@ -219,6 +221,8 @@ class DRIAgent:
                 if self._oom_last_alerted.get(cid) == alert.timestamp:
                     self._oom_last_alerted.pop(cid, None)
                 raise
+
+        await self.notifications.send(self.webhook_dispatcher, alert)
 
     async def _on_docker_event(self, event) -> None:
         """Handle Docker events.
