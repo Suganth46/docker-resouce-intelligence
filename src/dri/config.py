@@ -152,7 +152,7 @@ class StorageConfig(BaseModel):
 
 class APIConfig(BaseModel):
     """HTTP API configuration."""
-    host: str = "0.0.0.0"
+    host: str = "127.0.0.1"
     port: int = 8000
     enable_cors: bool = True
     allowed_origins: List[str] = Field(default_factory=lambda: ["*"])

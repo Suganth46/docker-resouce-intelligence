@@ -136,4 +136,5 @@ def normalize_template(message: str) -> str:
 
 
 def template_id(template: str) -> str:
-    return hashlib.sha1(template.encode("utf-8")).hexdigest()[:12]
+    digest = hashlib.sha1(template.encode("utf-8"), usedforsecurity=False)
+    return digest.hexdigest()[:12]

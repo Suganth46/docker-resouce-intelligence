@@ -13,6 +13,7 @@ jobs:
   python-test-and-lint:
     runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.9", "3.10", "3.11", "3.12"]
 
@@ -31,25 +32,28 @@ jobs:
         pip install -e ".[dev]"
         pip install mock pytest-cov bandit safety
 
-    - name: Security Scan (Bandit)
-      run: bandit -r src/
-      continue-on-error: true
-
-    - name: Check Formatting (Black)
-      run: black --check src/ tests/
-      continue-on-error: true
-
-    - name: Lint Code (Flake8)
-      run: flake8 src/ tests/
-      continue-on-error: true
-
-    - name: Type Checking (MyPy)
-      run: mypy src/ tests/
-      continue-on-error: true
-
     - name: Run Python Tests with Coverage
       run: |
         pytest tests/ -v --cov=src --cov-report=term-missing
+
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - run: pip install ".[dev]" bandit mock
+    - run: bandit -r src/
+    - name: Reject new Black, Flake8 and MyPy findings
+      env:
+        BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      run: |
+        git worktree add --detach "$RUNNER_TEMP/base" "$BASE"
+        python scripts/quality.py "$RUNNER_TEMP/base"
 
   dashboard-build-and-lint:
     runs-on: ubuntu-latest
@@ -63,7 +67,7 @@ jobs:
     - name: Set up Node.js
       uses: actions/setup-node@v4
       with:
-        node-version: '20'
+        node-version: '24'
         cache: 'npm'
         cache-dependency-path: './dashboard/package-lock.json'
 
@@ -72,7 +76,8 @@ jobs:
 
     - name: Run Linter
       run: npm run lint
-      continue-on-error: true
+    - run: node --test tests/*.mjs
+    - run: npm audit --audit-level=high
 
     - name: Build Dashboard
       run: npm run build

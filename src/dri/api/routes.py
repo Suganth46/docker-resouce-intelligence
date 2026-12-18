@@ -450,8 +450,8 @@ async def get_forecast(
             if cached:
                 try:
                     return ForecastResponse(**cached)
-                except Exception:
-                    pass  # malformed cache — fall through to recompute
+                except (ValueError, TypeError):
+                    cached = None
 
         # ----------------------------------------------------------------
         # Synchronous recompute
