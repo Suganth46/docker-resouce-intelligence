@@ -1,6 +1,6 @@
 """Pydantic models for HTTP API responses."""
 
-from datetime import datetime
+from ..utils.timestamps import UTCDateTime
 from typing import List, Dict, Any, Optional, Literal
 from ..core.root_cause import LLMSummary
 from pydantic import BaseModel, Field
@@ -10,7 +10,7 @@ class MetricsResponse(BaseModel):
     """Current container metrics response."""
     container_id: str
     container_name: str
-    timestamp: datetime
+    timestamp: UTCDateTime
     cpu_percent: float
     cpu_percent_5m: float
     cpu_percent_15m: float
@@ -44,7 +44,7 @@ class MetricsResponse(BaseModel):
 
 class ContainerMetricsListResponse(BaseModel):
     """List of container metrics."""
-    timestamp: datetime
+    timestamp: UTCDateTime
     containers: List[MetricsResponse]
     total_count: int
 
@@ -54,7 +54,7 @@ class AlertResponse(BaseModel):
     alert_id: str
     container_id: str
     container_name: str
-    timestamp: datetime
+    timestamp: UTCDateTime
     alert_type: str
     metric: str
     current_value: float
@@ -65,7 +65,7 @@ class AlertResponse(BaseModel):
 
 class AlertsResponse(BaseModel):
     """List of alerts."""
-    timestamp: datetime
+    timestamp: UTCDateTime
     alerts: List[AlertResponse]
     total_count: int
 
@@ -75,7 +75,7 @@ class ActionHistoryResponse(BaseModel):
     action_id: str
     container_id: str
     container_name: str
-    timestamp: datetime
+    timestamp: UTCDateTime
     action_type: str
     reason: str
     success: bool
@@ -84,7 +84,7 @@ class ActionHistoryResponse(BaseModel):
 
 class ActionHistoryListResponse(BaseModel):
     """List of action history."""
-    timestamp: datetime
+    timestamp: UTCDateTime
     actions: List[ActionHistoryResponse]
     total_count: int
 
@@ -96,13 +96,13 @@ class EventResponse(BaseModel):
     container_name: str
     event_type: str
     action: str
-    timestamp: datetime
+    timestamp: UTCDateTime
     attributes: Dict[str, Any] = Field(default_factory=dict)
 
 
 class EventsResponse(BaseModel):
     """List of Docker events."""
-    timestamp: datetime
+    timestamp: UTCDateTime
     events: List[EventResponse]
     total_count: int
 
@@ -117,7 +117,7 @@ class PolicyResponse(BaseModel):
 
 class PoliciesResponse(BaseModel):
     """List of policies."""
-    timestamp: datetime
+    timestamp: UTCDateTime
     policies: List[PolicyResponse]
     total_count: int
 
@@ -126,7 +126,7 @@ class HealthCheckResponse(BaseModel):
     """Health check response."""
     status: str = "healthy"
     version: str
-    timestamp: datetime
+    timestamp: UTCDateTime
     uptime_seconds: float
     metrics_processed: int
     alerts_generated: int
@@ -138,7 +138,7 @@ class ErrorResponse(BaseModel):
     status_code: int
     error: str
     message: str
-    timestamp: datetime
+    timestamp: UTCDateTime
 
 
 # ---------------------------------------------------------------------------
@@ -197,12 +197,12 @@ class RecommendationResponse(BaseModel):
     idle_recommendation: Optional[str] = None
 
     # Cache metadata — present when served from background cache
-    computed_at: Optional[datetime] = None
+    computed_at: Optional[UTCDateTime] = None
 
 
 class RecommendationsListResponse(BaseModel):
     """List of per-container resource recommendations."""
-    timestamp: datetime
+    timestamp: UTCDateTime
     insufficient: List["InsufficientDataResponse"] = Field(default_factory=list)
     pending: List[str] = Field(default_factory=list)
     recommendations: List[RecommendationResponse]
@@ -235,23 +235,23 @@ class ForecastResponse(BaseModel):
     predicted_value: float
     confidence_low: float
     confidence_high: float
-    predicted_at: datetime
+    predicted_at: UTCDateTime
     method_used: str = Field(description="'linear_regression' or 'holt_linear' (older cached forecasts may report 'ses')")
     sample_count: int
 
     # Cache metadata — present when served from background cache
-    computed_at: Optional[datetime] = None
+    computed_at: Optional[UTCDateTime] = None
 
 
 class LogEntryResponse(BaseModel):
-    timestamp: datetime
+    timestamp: UTCDateTime
     level: str
     message: str
     template_id: Optional[str]
 
 
 class LogsResponse(BaseModel):
-    timestamp: datetime
+    timestamp: UTCDateTime
     container_id: str
     logs: List[LogEntryResponse]
     total_returned: int
@@ -262,13 +262,13 @@ class TemplateResponse(BaseModel):
     template: str
     level: str
     count: int
-    first_seen: datetime
+    first_seen: UTCDateTime
     sample: str
 
 
 class RelatedEventResponse(BaseModel):
     action: str
-    timestamp: datetime
+    timestamp: UTCDateTime
     attributes: Dict[str, Any]
 
 
@@ -292,7 +292,7 @@ class LogMetricContext(BaseModel):
 class ExplanationResponse(BaseModel):
     container_id: str
     window_minutes: int
-    generated_at: datetime
+    generated_at: UTCDateTime
     error_count: int
     top_templates: List[TemplateResponse]
     new_templates: List[TemplateResponse]
