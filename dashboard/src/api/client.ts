@@ -1,9 +1,11 @@
 // API client — typed wrappers for all DRI backend endpoints
 
-const BASE = import.meta.env.VITE_API_BASE ?? 'http://localhost:8000';
+const BASE = import.meta.env.VITE_API_BASE === ''
+  ? window.location.origin
+  : import.meta.env.VITE_API_BASE ?? 'http://localhost:8000';
 
 async function request<T>(path: string, params?: Record<string, string | number>, method = 'GET'): Promise<T> {
-  const url = new URL(`${BASE}${path}`, window.location.origin);
+  const url = new URL(`${BASE}${path}`);
   if (params) {
     Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, String(v)));
   }
