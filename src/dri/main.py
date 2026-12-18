@@ -285,6 +285,14 @@ class DRIAgent:
         except Exception as e:
             logger_module.error(f"Metrics collection error: {e}")
 
+    async def _retention_loop(self):
+        while self.running:
+            try:
+                await self.storage.cleanup_old_data(self.config.storage.retention_hours)
+            except Exception as exc:
+                logger_module.error(f"Retention failed: {exc}")
+            await asyncio.sleep(3600)
+
     async def _aggregate_metrics_loop(self) -> None:
         """Continuously aggregate metrics."""
         logger_module.info(
@@ -303,13 +311,6 @@ class DRIAgent:
                     for cid in list(self.aggregator._windows):
                         self.aggregator.update_log_stats(cid, self.log_analyzer.stats(cid))
                 all_metrics = await self.aggregator.aggregate_all()
-
-                # Cleanup old data periodically (every 100 metrics processed by agent)
-                if self.metrics_processed % 100 == 0 and self.metrics_processed > 0:
-                    if self.storage:
-                        await self.storage.cleanup_old_data(
-                            self.config.storage.retention_hours
-                        )
 
             except Exception as e:
                 logger_module.error(f"Aggregation error: {e}")
@@ -660,6 +661,8 @@ class DRIAgent:
                 self._container_status_loop(),
             ]
 
+            if self.storage:
+                tasks.append(self._retention_loop())
             if self.root_cause:
                 tasks.append(self.root_cause.run())
             if self.log_collector:

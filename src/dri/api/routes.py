@@ -334,6 +334,15 @@ async def get_policies() -> PoliciesResponse:
 # Phase 3: Recommendations — cache-first, ?force=true for synchronous recompute
 # ---------------------------------------------------------------------------
 
+def _fresh(computed_at):
+    if computed_at is None:
+        return False
+    if computed_at.tzinfo is None:
+        computed_at = computed_at.replace(tzinfo=timezone.utc)
+    interval = getattr(getattr(agent, "config", None), "recommendation_cache_interval", 3600)
+    return (datetime.now(timezone.utc) - computed_at).total_seconds() < interval
+
+
 @router.get("/recommendations", response_model=RecommendationsListResponse)
 async def get_recommendations(
     lookback_days: int = Query(7, ge=1, le=30),
@@ -373,7 +382,12 @@ async def get_recommendations(
         if not force:
             for payload in await storage.get_all_recommendation_caches():
                 try:
-                    recs.append(RecommendationResponse(**payload))
+                    row = RecommendationResponse(**payload)
+                    if aggregator and aggregator.metrics_processed and row.container_id not in aggregator._windows:
+                        continue
+                    if (row.lookback_days == lookback_days and row.safety_margin == safety_margin
+                            and _fresh(row.computed_at)):
+                        recs.append(row)
                 except ValueError:
                     continue
         if not aggregator and not recs:
@@ -382,7 +396,7 @@ async def get_recommendations(
         missing = set(aggregator._windows if aggregator else ()) - known
         worker = getattr(getattr(agent, "api_server", None), "cache_worker", None)
         # A partial cache must not hide a new container until the next hourly refresh.
-        pending = missing.intersection(getattr(worker, "computing", ())) if not force else set()
+        pending = missing.intersection(getattr(worker, "computing", ())) if not force and (lookback_days, safety_margin) == (7, 0.2) else set()
         container_ids = sorted(missing - pending)
         insufficient = []
         for cid in container_ids:
@@ -449,7 +463,9 @@ async def get_forecast(
             cached = await storage.get_forecast_cache(container_id, metric, horizon_hours)
             if cached:
                 try:
-                    return ForecastResponse(**cached)
+                    row = ForecastResponse(**cached)
+                    if _fresh(row.computed_at):
+                        return row
                 except Exception:
                     pass  # malformed cache — fall through to recompute
 
