@@ -325,10 +325,10 @@ class SqliteStorage(StorageBackend):
         Returns an empty list when no rows match (normal "no data" case).
         Raises on genuine storage/query failures so callers can surface a 500.
         """
-        async with self.get_session() as session:
-            loop = asyncio.get_running_loop()
-
-            def _get() -> List[MetricsSample]:
+        # Release the connection on the same worker that checked it out.
+        # Otherwise all workers can block on checkout ahead of queued closes.
+        def _get() -> List[MetricsSample]:
+            with self.SessionLocal() as session:
                 cutoff = datetime.now(timezone.utc) - timedelta(minutes=minutes)
                 # Uses the composite index ix_metrics_samples_cid_ts
                 return cast(
@@ -339,9 +339,7 @@ class SqliteStorage(StorageBackend):
                     ).order_by(MetricsSample.timestamp).all(),
                 )
 
-            # Let storage errors propagate — callers (routes, aggregator) must
-            # distinguish "no data" (empty list) from "query failed" (exception).
-            return await loop.run_in_executor(None, _get)
+        return await asyncio.to_thread(_get)
 
     async def save_alert(self, alert: Alert) -> None:
         """Save alert record."""
