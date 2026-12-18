@@ -361,7 +361,7 @@ async def test_global_exception_handler_returns_error_response():
     assert body["status_code"] == 500
     assert "error" in body
     assert "message" in body
-    assert "Intentional test explosion" in body["message"]
+    assert "Intentional test explosion" not in resp.text
 
     await storage.close()
 

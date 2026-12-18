@@ -9,4 +9,7 @@ scrape_configs:
     static_configs:
       - targets: ["dri-agent:8000"]
     metrics_path: "/metrics"
+    http_headers:
+      X-Api-Key:
+        files: [/run/secrets/api_key]
     scrape_interval: 10s

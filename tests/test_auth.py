@@ -28,6 +28,8 @@ async def test_auth_enabled_requires_valid_api_key():
         transport=ASGITransport(app=server.app),
         base_url="http://test",
     ) as client:
+        invalid = await client.get("/metrics", headers=[(b"X-Api-Key", b"\xff")])
+        assert invalid.status_code == 401
         # 1. No header -> 401
         res = await client.get("/api/v1/metrics")
         assert res.status_code == 401
@@ -171,3 +173,18 @@ async def test_cors_configuration_specific_origins():
         assert res.headers.get("access-control-allow-credentials") == "true"
 
     await storage.close()
+
+
+def test_runtime_secret_and_local_defaults(tmp_path, monkeypatch):
+    from dri.config import load_config
+
+    path = tmp_path / "secret"
+    path.write_text("test-secret\n")
+    monkeypatch.setenv("DRI_API_KEY_FILE", str(path))
+    monkeypatch.delenv("DRI_API_HOST", raising=False)
+    config = load_config(str(tmp_path / "missing"))
+    assert config.api.host == "127.0.0.1"
+    assert config.api.api_key == "test-secret"
+    path.write_text("")
+    with pytest.raises(ValueError, match="Empty API key"):
+        load_config(str(tmp_path / "missing"))

@@ -1,20 +1,14 @@
 // API client — typed wrappers for all DRI backend endpoints
 
 const BASE = import.meta.env.VITE_API_BASE ?? 'http://localhost:8000';
-const API_KEY = import.meta.env.VITE_API_KEY;
 
 async function request<T>(path: string, params?: Record<string, string | number>, method = 'GET'): Promise<T> {
-  const url = new URL(`${BASE}${path}`);
+  const url = new URL(`${BASE}${path}`, window.location.origin);
   if (params) {
     Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, String(v)));
   }
-  const headers: Record<string, string> = {};
-  if (API_KEY) {
-    headers['X-Api-Key'] = API_KEY;
-  }
   const res = await fetch(url.toString(), {
     method,
-    headers: Object.keys(headers).length > 0 ? headers : undefined,
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));

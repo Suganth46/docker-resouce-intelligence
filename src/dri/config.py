@@ -152,10 +152,10 @@ class StorageConfig(BaseModel):
 
 class APIConfig(BaseModel):
     """HTTP API configuration."""
-    host: str = "0.0.0.0"
+    host: str = "127.0.0.1"
     port: int = 8000
     enable_cors: bool = True
-    allowed_origins: List[str] = Field(default_factory=lambda: ["*"])
+    allowed_origins: List[str] = Field(default_factory=lambda: ["http://localhost:5173"])
     prometheus_metrics: bool = True
     api_key: Optional[str] = None
 
@@ -299,6 +299,13 @@ def load_config(config_path: Optional[str] = None) -> DRIConfig:
             if env_name in os.environ:
                 config_data.setdefault("logs", {}).setdefault("llm", {})[field] = os.environ[env_name]
                 logger.info(f"Overriding logs.llm.{field} from {env_name}")
+        if "DRI_API_HOST" in os.environ:
+            config_data.setdefault("api", {})["host"] = os.environ["DRI_API_HOST"]
+        if "DRI_API_KEY_FILE" in os.environ:
+            key = Path(os.environ["DRI_API_KEY_FILE"]).read_text().strip()
+            if not key:
+                raise ValueError("Empty API key file")
+            config_data.setdefault("api", {})["api_key"] = key
         config = DRIConfig(**config_data)
         logger.info(f"Config loaded successfully")
         return config
