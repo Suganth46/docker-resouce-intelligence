@@ -13,6 +13,7 @@ from sqlalchemy import (
     String,
     Float,
     Integer,
+    BigInteger,
     DateTime,
     Boolean,
     Text,
@@ -55,13 +56,13 @@ class MetricsSample(Base):
     container_id = Column(String(12), nullable=False)
     container_name = Column(String(256))
     cpu_percent = Column(Float)
-    memory_usage = Column(Integer)
-    memory_limit = Column(Integer)
+    memory_usage = Column(BigInteger)
+    memory_limit = Column(BigInteger)
     memory_percent = Column(Float)
-    net_io_in = Column(Integer)
-    net_io_out = Column(Integer)
-    block_io_read = Column(Integer)
-    block_io_write = Column(Integer)
+    net_io_in = Column(BigInteger)
+    net_io_out = Column(BigInteger)
+    block_io_read = Column(BigInteger)
+    block_io_write = Column(BigInteger)
     pids = Column(Integer)
 
     __table_args__ = (
@@ -167,20 +168,10 @@ class TimescaleStorage(StorageBackend):
 
             # Setup TimescaleDB hypertable
             with self.engine.begin() as conn:
-                try:
-                    # check if hypertable exists
-                    res = conn.execute(sa.text(
-                        "SELECT 1 FROM _timescaledb_catalog.hypertable "
-                        "WHERE table_name = 'metrics_samples'"
-                    )).fetchone()
-
-                    if not res:
-                        conn.execute(sa.text(
-                            "SELECT create_hypertable('metrics_samples', 'timestamp')"
-                        ))
-                        logger.info("Created TimescaleDB hypertable for metrics_samples")
-                except Exception as ex:
-                    logger.warning(f"Could not verify or create hypertable: {ex}")
+                conn.execute(sa.text(
+                    "SELECT create_hypertable('metrics_samples', 'timestamp', "
+                    "if_not_exists => TRUE)"
+                ))
 
         try:
             await loop.run_in_executor(None, _init_db)

@@ -15,7 +15,7 @@ COPY src/ ./src/
 # A build may supply its enterprise/proxy CA bundle as a BuildKit secret.
 RUN --mount=type=secret,id=build_ca \
     if [ -f /run/secrets/build_ca ]; then export PIP_CERT=/run/secrets/build_ca; fi && \
-    pip install --no-cache-dir --timeout 120 --user -r requirements.txt .
+    pip install --no-cache-dir --timeout 120 --user -r requirements.txt ".[timescaledb]"
 
 # Runtime stage
 FROM python:3.11-slim

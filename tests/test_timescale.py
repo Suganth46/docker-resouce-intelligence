@@ -231,6 +231,7 @@ async def test_get_recent_metrics_empty(storage):
 async def test_row_attribute_access(storage):
     """_Row shim must expose the same attributes as SQLite ORM rows."""
     m = _make_container_metrics(cpu=42.0, memory=55.0)
+    m.memory_limit = 16 * 1024**3
     await storage.save_metrics(m)
 
     rows = await storage.get_recent_metrics("abc123", minutes=5)
@@ -243,6 +244,7 @@ async def test_row_attribute_access(storage):
     assert hasattr(row, "memory_percent")
     assert hasattr(row, "memory_usage")
     assert hasattr(row, "memory_limit")
+    assert row.memory_limit == 16 * 1024**3
     assert abs(row.cpu_percent - 42.0) < 0.01
     assert abs(row.memory_percent - 55.0) < 0.01
 
