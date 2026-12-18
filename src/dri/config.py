@@ -71,6 +71,7 @@ class ThresholdRule(BaseModel):
 class ContainerPolicy(BaseModel):
     """Policy for a container or image."""
     name: str
+    mode: Optional[Literal["dry_run", "approval", "enforce"]] = None
     selector: Dict[Literal["image", "container_id"], str] = Field(default_factory=dict)
     rules: List[ThresholdRule] = Field(default_factory=list)
     enabled: bool = True
@@ -224,6 +225,9 @@ class DRIConfig(BaseModel):
     """Main DRI configuration."""
     model_config = ConfigDict(hide_input_in_errors=True)
     log_level: str = "INFO"
+    mode: Literal["dry_run", "approval", "enforce"] = "dry_run"
+    approval_seconds: int = Field(300, gt=0)
+    observation_seconds: int = Field(300, gt=0)
     log_json: bool = False
     log_file: Optional[str] = None
 

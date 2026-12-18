@@ -59,7 +59,7 @@ def _make_alert(container_id="abc123", container_name="test-container",
 def _make_agent():
     from dri.main import DRIAgent
     from dri.config import DRIConfig
-    config = DRIConfig()
+    config = DRIConfig(mode="enforce")
     agent = DRIAgent(config)
     agent.storage = AsyncMock()
     agent.storage.save_action = AsyncMock()
@@ -437,7 +437,7 @@ async def test_throttle_recovery_after_restart(tmp_path):
     from tests.test_engine_dedup import _make_agg_metrics
     import json
 
-    cfg = DRIConfig()
+    cfg = DRIConfig(mode="enforce")
     cfg.actions.throttle = ThrottleConfig(cpu_shares=512, memory_limit="512m")
     cfg.global_policy.rules = [ThresholdRule(metric="cpu", operator=">", value=50, action="throttle")]
     container = _make_container()
@@ -785,6 +785,7 @@ async def test_slow_restart_allows_other_containers_to_progress_and_shutdown_dra
     agent.policy_engine = _make_engine(duration_seconds=0, renotify_seconds=0)
     agent.policy_engine.evaluate = AsyncMock(wraps=agent.policy_engine.evaluate)
     agent.config = agent.policy_engine.config
+    agent.config.mode = "enforce"
     agent.config.global_policy.rules[0].action = "restart"
     first = _make_agg_metrics(container_id="busy")
     second = _make_agg_metrics(container_id="other")

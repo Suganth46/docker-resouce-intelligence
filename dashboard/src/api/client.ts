@@ -268,7 +268,14 @@ export interface EventsData {
 
 // ── API Functions ──────────────────────────────────────────────────────────
 
+export interface Decision {
+  timestamp: string; action_id: string; container_name: string; action: string;
+  reason: string; actor: string; state: string; parameters?: Record<string, unknown>;
+}
+
 export const api = {
+  decisions: () => request<Decision[]>("/api/v1/actions/audit"),
+  decide: (id: string, choice: string) => request(`/api/v1/actions/${encodeURIComponent(id)}/${choice}`, {}, "POST"),
   explainAi: (container_id: string) =>
     request<{status: LLMState}>(`/api/v1/containers/${encodeURIComponent(container_id)}/explain/ai`, undefined, 'POST'),
   llmStatus: () => request<LLMStatus>('/api/v1/llm/status'),

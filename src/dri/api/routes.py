@@ -556,3 +556,27 @@ async def analyze_with_ai(container_id: str):
     _ai_requests[container_id] = now + 30
     report = await explain_container(container_id, window_minutes=10)
     return {"status": service.enqueue(report)}
+
+
+@router.get("/actions/audit")
+async def audit_log(container_id: Optional[str] = None, state: Optional[str] = None,
+                    limit: int = Query(200, ge=1, le=5000), offset: int = Query(0, ge=0)):
+    """Newest-first JSON export of immutable decision records."""
+    if not agent:
+        raise HTTPException(503, "Agent unavailable")
+    await agent.decisions.expire()
+    return await storage.audit(container_id, state, limit, offset)
+
+
+@router.post("/actions/{action_id}/{decision}")
+async def decide_action(action_id: str, decision: str, request: Request):
+    if not agent:
+        raise HTTPException(503, "Agent unavailable")
+    if decision not in ("approve", "reject"):
+        raise HTTPException(404, "Unknown decision")
+    try:
+        await agent.decisions.decide(action_id, decision == "approve",
+                                     getattr(request.state, "actor", "api"))
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return {"accepted": True}

@@ -30,10 +30,12 @@ from .log_window import LogWindow, read_log_window
 from .throttle_state import throttle_table, read_pending, write_pending
 from .storage_base import StorageBackend
 from .migrations import migrate
+from .decisions import decision_table
 
 logger = get_logger("storage")
 
 Base = declarative_base()
+decisions = decision_table(Base.metadata)
 pending_throttles = throttle_table(Base.metadata)
 
 
@@ -343,6 +345,27 @@ class SQLStorage(StorageBackend):
                 await loop.run_in_executor(None, _save)
             except Exception as e:
                 logger.error(f"Failed to save action: {e}")
+
+    async def append_decision(self, row):
+        def append():
+            with self.engine.begin() as conn:
+                conn.execute(decisions.insert().values(
+                    action_id=row["action_id"], container_id=row["container_id"],
+                    state=row["state"], record=json.dumps(row),
+                ))
+        await asyncio.to_thread(append)
+
+    async def audit(self, container_id=None, state=None, limit=200, offset=0):
+        def fetch():
+            query = sa.select(decisions.c.record)
+            if container_id:
+                query = query.where(decisions.c.container_id == container_id)
+            if state:
+                query = query.where(decisions.c.state == state)
+            query = query.order_by(decisions.c.sequence.desc()).limit(limit).offset(offset)
+            with self.engine.connect() as conn:
+                return [json.loads(row[0]) for row in conn.execute(query)]
+        return await asyncio.to_thread(fetch)
 
     async def prune_caches(self, active_ids):
         """Discard results for containers no longer present in the inventory."""
