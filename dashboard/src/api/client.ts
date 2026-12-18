@@ -13,8 +13,8 @@ async function request<T>(path: string, params?: Record<string, string | number>
     headers['X-Api-Key'] = API_KEY;
   }
   const res = await fetch(url.toString(), {
-    method,
     credentials: "include",
+    method,
     headers: Object.keys(headers).length > 0 ? headers : undefined,
   });
   if (!res.ok) {

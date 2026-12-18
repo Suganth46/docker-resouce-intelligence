@@ -10,6 +10,7 @@ from prometheus_client import generate_latest, REGISTRY
 import asyncio
 import uvicorn
 
+from .access import Access
 from ..utils.logger import get_logger
 from ..core.storage_base import StorageBackend
 from ..core.aggregator import MetricsAggregator
@@ -18,7 +19,6 @@ from ..core.recommender import ResourceRecommender
 from ..core.background import RecommendationCacheWorker
 from ..config import DRIConfig
 from . import routes
-from .access import Access
 
 logger = get_logger("api")
 
