@@ -507,3 +507,9 @@ async def test_throttle_snapshot_round_trip(storage):
     assert (await storage.get_pending_throttles())[("abc123", "cpu")] == snapshot
     await storage.set_pending_throttle("abc123", "cpu", None)
     assert ("abc123", "cpu") not in await storage.get_pending_throttles()
+
+
+async def test_timescale_ack(storage):
+    from tests.test_acknowledgement import check_ack
+
+    await check_ack(storage)

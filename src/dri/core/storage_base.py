@@ -79,6 +79,10 @@ class StorageBackend(ABC):
         """Persist a dri.utils.metrics.Alert."""
 
     @abstractmethod
+    async def acknowledge_alert(self, alert_id: str) -> bool:
+        """Mark an existing alert acknowledged. Return False for unknown IDs."""
+
+    @abstractmethod
     async def get_recent_alerts(
         self,
         limit: int = 100,

@@ -1,6 +1,6 @@
 import { metricUnit } from '../utils/format';
 import React from 'react';
-import type { Alert } from '../api/client';
+import { api, type Alert } from '../api/client';
 import {
   IconCritical, IconWarning, IconThrottle, IconIsolate,
   IconRestart, IconWebhook, IconCheck,
@@ -28,9 +28,18 @@ export const AlertBadge: React.FC<AlertBadgeProps> = ({ alertType }) => {
   );
 };
 
-interface AlertRowProps { alert: Alert; }
+interface AlertRowProps { alert: Alert; refresh: () => void; }
 
-export const AlertRow: React.FC<AlertRowProps> = ({ alert }) => {
+export const AlertRow: React.FC<AlertRowProps> = ({ alert, refresh }) => {
+  const [state, setState] = React.useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
+  async function acknowledge() {
+    setState('saving');
+    try {
+      await api.acknowledge(alert.alert_id);
+      setState('saved');
+      refresh();
+    } catch { setState('failed'); }
+  }
   const ts = new Date(alert.timestamp).toLocaleString();
   const severityCls =
     alert.alert_type === 'critical' || alert.alert_type === 'isolate'
@@ -62,10 +71,12 @@ export const AlertRow: React.FC<AlertRowProps> = ({ alert }) => {
       </td>
       <td style={{ fontSize: 12, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{ts}</td>
       <td>
-        {alert.acknowledged ? (
+        {alert.acknowledged || state === 'saved' ? (
           <span className="badge badge-success"><IconCheck size={11} /> ACK</span>
         ) : (
-          <span className="badge badge-neutral">pending</span>
+          <button className="btn btn-secondary" disabled={state === 'saving'} onClick={acknowledge}>
+            {state === 'saving' ? 'Saving…' : state === 'failed' ? 'Retry acknowledgement' : 'Acknowledge'}
+          </button>
         )}
       </td>
     </tr>
