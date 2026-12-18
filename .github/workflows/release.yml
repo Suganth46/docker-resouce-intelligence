@@ -1,0 +1,68 @@
+name: Image verification and release
+on:
+  pull_request:
+    paths: ['deployment/**', 'dashboard/package*.json', 'pyproject.toml', 'runtime-py311.lock', '.github/workflows/release.yml']
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build agent and dashboard
+        run: |
+          docker build -f deployment/Dockerfile -t dri-agent:verify .
+          docker build -f deployment/Dockerfile.dashboard -t dri-dashboard:verify .
+          cp runtime-py311.lock requirements.txt
+      - name: Scan dependencies
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          scan-type: fs
+          scanners: vuln
+          severity: CRITICAL
+          exit-code: '1'
+      - name: Scan images and create SPDX inventories
+        run: |
+          for service in agent dashboard; do
+            trivy image --scanners vuln --severity CRITICAL --exit-code 1 dri-$service:verify
+            trivy image --format spdx-json --output "$service.spdx.json" dri-$service:verify
+          done
+      - if: github.event_name == 'push'
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          docker save dri-agent:verify dri-dashboard:verify > images.tar
+      - if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: verified-images
+          path: |
+            images.tar
+            *.spdx.json
+          retention-days: 1
+  publish:
+    if: github.event_name == 'push'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-images
+      - name: Publish the verified images and generated changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker load < images.tar
+          for service in agent dashboard; do
+            target="ghcr.io/${GITHUB_REPOSITORY,,}/$service:$GITHUB_REF_NAME"
+            docker tag dri-$service:verify "$target"
+            docker push "$target"
+          done
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes *.spdx.json

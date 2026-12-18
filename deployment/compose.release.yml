@@ -1,0 +1,7 @@
+services:
+  dri-agent:
+    image: ghcr.io/suganth46/docker-resouce-intelligence/agent:${DRI_VERSION:?Set DRI_VERSION to a released vMAJOR.MINOR.PATCH tag}
+    build: !reset null
+  dashboard:
+    image: ghcr.io/suganth46/docker-resouce-intelligence/dashboard:${DRI_VERSION:?Set DRI_VERSION to a released vMAJOR.MINOR.PATCH tag}
+    build: !reset null
