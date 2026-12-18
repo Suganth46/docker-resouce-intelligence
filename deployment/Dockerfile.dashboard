@@ -15,6 +15,9 @@ COPY dashboard/ ./
 ARG VITE_API_BASE="http://localhost:8000"
 ENV VITE_API_BASE=${VITE_API_BASE}
 
+ARG VITE_FLEET=false
+ENV VITE_FLEET=${VITE_FLEET}
+
 # Build the SPA
 RUN npm run build
 
