@@ -1,5 +1,5 @@
 import asyncio
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from pydantic import ValidationError
@@ -35,6 +35,7 @@ def test_unknown_keys(data):
 async def test_watch_changes_evaluation_and_rejects_invalid_edits(tmp_path):
     path = tmp_path / "agent.yaml"
     agent = DRIAgent(DRIConfig())
+    agent.storage = AsyncMock()
     agent.policy_engine = PolicyEngine(agent.config)
     metrics = _make_agg_metrics()
     assert not await agent.policy_engine.evaluate(metrics)
@@ -51,6 +52,8 @@ async def test_watch_changes_evaluation_and_rejects_invalid_edits(tmp_path):
             await asyncio.sleep(0.1)
             assert error.called
             assert agent.policy_engine.config is active
+            agent.storage.append_decision.assert_awaited_once()
+            assert agent.storage.append_decision.await_args.args[0]["state"] == "config_reload"
     finally:
         watcher.cancel()
         await asyncio.gather(watcher, return_exceptions=True)

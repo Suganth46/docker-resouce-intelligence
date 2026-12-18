@@ -644,6 +644,15 @@ class DRIAgent:
         """Publish only live policy fields, preserving startup overrides."""
         fields = ("global_policy", "container_policies", "alert_renotify_seconds")
         updated = self.config.model_copy(update={k: getattr(candidate, k) for k in fields})
+        journal = getattr(self.storage, "append_decision", None)
+        if journal:
+            await journal(dict(
+                action_id=str(uuid.uuid4()), container_id="", container_name="agent",
+                action="reload", state="config_reload", actor="file watcher",
+                timestamp=datetime.now(timezone.utc).isoformat(), reason="Validated policy update",
+                parameters={"policies": [p.name for p in updated.container_policies],
+                            "global_rules": len(updated.global_policy.rules)},
+            ))
         if self.policy_engine:
             self.policy_engine.update_config(updated)
         self.config = updated
