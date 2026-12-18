@@ -22,7 +22,7 @@ export const SettingsModal: React.FC<{ onClose: () => void }> = ({ onClose }) =>
     <div
       style={{
         position: 'fixed', inset: 0, zIndex: 200,
-        background: 'rgba(10,13,17,0.88)',
+        background: 'var(--scrim)',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         padding: 24,
       }}
