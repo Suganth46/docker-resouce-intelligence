@@ -29,7 +29,10 @@ class TimescaleStorage(SQLStorage):
     def __init__(self, dsn: str, retention_hours: int = 168):
         self.dsn = dsn
         self.retention_hours = retention_hours
-        self.engine = create_engine(self.dsn, echo=False)
+        url = sa.engine.make_url(dsn)
+        if url.drivername == "postgresql":
+            url = url.set(drivername="postgresql+psycopg2")
+        self.engine = create_engine(url, echo=False)
         self.SessionLocal = sessionmaker(bind=self.engine)
 
     async def init(self) -> None:

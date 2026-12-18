@@ -29,3 +29,10 @@ async def test_hypertable_creation_failure_aborts_startup(monkeypatch):
     connection.execute.side_effect = RuntimeError("extension missing")
     with pytest.raises(RuntimeError, match="extension missing"):
         await storage.init()
+
+
+def test_unqualified_postgres_url_selects_installed_driver(monkeypatch):
+    create = MagicMock()
+    monkeypatch.setattr("dri.core.storage_timescale.create_engine", create)
+    TimescaleStorage("postgresql://localhost/dri")
+    assert create.call_args.args[0].drivername == "postgresql+psycopg2"
