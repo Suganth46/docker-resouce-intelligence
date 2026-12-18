@@ -74,7 +74,7 @@ export const AlertRow: React.FC<AlertRowProps> = ({ alert, refresh }) => {
         {alert.acknowledged || state === 'saved' ? (
           <span className="badge badge-success"><IconCheck size={11} /> ACK</span>
         ) : (
-          <button className="btn btn-secondary" disabled={state === 'saving'} onClick={acknowledge}>
+          <button data-operator className="btn btn-secondary" disabled={state === 'saving'} onClick={acknowledge}>
             {state === 'saving' ? 'Saving…' : state === 'failed' ? 'Retry acknowledgement' : 'Acknowledge'}
           </button>
         )}
