@@ -450,7 +450,7 @@ async def get_forecast(
             if cached:
                 try:
                     return ForecastResponse(**cached)
-                except (ValueError, TypeError):
+                except Exception:
                     cached = None
 
         # ----------------------------------------------------------------
