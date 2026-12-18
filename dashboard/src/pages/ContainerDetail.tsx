@@ -1,10 +1,10 @@
 import { LogEvidence } from '../components/LogEvidence';
 import { useState, useEffect } from 'react';
 import {
-  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
+  LineChart, Line, ReferenceLine, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, Legend,
 } from 'recharts';
-import { api, type HistoryPoint, type ContainerMetrics, type Recommendation, type ForecastData } from '../api/client';
+import { api, type Replay, type HistoryPoint, type ContainerMetrics, type Recommendation, type ForecastData } from '../api/client';
 import { Spinner, MetricBar } from '../components/MetricsCard';
 import { usePolling } from '../hooks/usePolling';
 import { fmtBytes, fmtCoverage, trendBadgeClass } from '../utils/format';
@@ -13,10 +13,10 @@ import {
 } from '../components/icons';
 
 
-function TrendChart({ history, metric }: { history: HistoryPoint[]; metric: 'cpu' | 'memory' }) {
+function TrendChart({ history, metric, limit }: { limit?: number; history: HistoryPoint[]; metric: 'cpu' | 'memory' }) {
   const data = history.map(row => ({
     t: new Date(row.timestamp).toLocaleTimeString(),
-    v: metric === 'cpu' ? row.cpu_percent : row.memory_percent,
+    v: metric === 'cpu' ? row.cpu_percent : row.memory_usage / 1048576,
   }));
   const color = metric === 'cpu' ? 'var(--info)' : 'var(--ok)';
 
@@ -25,7 +25,8 @@ function TrendChart({ history, metric }: { history: HistoryPoint[]; metric: 'cpu
       <LineChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: -20 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" />
         <XAxis dataKey="t" tick={{ fill: 'var(--text-muted)', fontSize: 11 }} />
-        <YAxis domain={[0, metric === 'cpu' ? 'auto' : 100]} tick={{ fill: 'var(--text-muted)', fontSize: 11 }} unit="%" />
+        <YAxis domain={[0, 'auto']} tick={{ fill: 'var(--text-muted)', fontSize: 11 }} unit={metric === 'cpu' ? '%' : ' MiB'} />
+        {limit !== undefined && <ReferenceLine y={limit} ifOverflow="extendDomain" stroke="var(--warn)" strokeDasharray="5 3" />}
         <Tooltip
           contentStyle={{ background: 'var(--bg-surface)', border: '1px solid var(--border-accent)', borderRadius: 8 }}
           labelStyle={{ color: 'var(--text-primary)', fontWeight: 600 }}
@@ -34,7 +35,7 @@ function TrendChart({ history, metric }: { history: HistoryPoint[]; metric: 'cpu
         <Line
           type="monotone"
           dataKey="v"
-          name={metric === 'cpu' ? 'CPU %' : 'Memory %'}
+          name={metric === 'cpu' ? 'CPU %' : 'Memory MiB'}
           stroke={color}
           strokeWidth={2}
           dot={{ fill: color, r: 4 }}
@@ -53,6 +54,8 @@ export default function ContainerDetail({ container, onClose }: ContainerDetailP
   const { data: history, error: historyError } = usePolling(
     () => api.history(container.container_id), 30_000, [container.container_id],
   );
+  const [replay, setReplay] = useState<Replay>();
+  const [replayError, setReplayError] = useState('');
   const [forecast, setForecast] = useState<ForecastData | null>(null);
   const [forecastLoading, setForecastLoading] = useState(false);
   const [forecastError, setForecastError] = useState<string | null>(null);
@@ -179,6 +182,24 @@ export default function ContainerDetail({ container, onClose }: ContainerDetailP
           </div>
         </div>
 
+        <form onSubmit={async e => {
+          e.preventDefault();
+          const form = new FormData(e.currentTarget);
+          setReplayError('');
+          try { setReplay(await api.replay(container.container_id, Number(form.get('cpu')),
+            Number(form.get('memory')) * 1048576, 60)); }
+          catch { setReplay(undefined); setReplayError('Replay unavailable for the last hour.'); }
+        }}>
+          <label>CPU % <input type="number" required min={1} name="cpu" defaultValue={100} /></label>
+          <label>Memory MiB <input type="number" required min={6} name="memory" defaultValue={512} /></label>
+          <button className="btn btn-secondary">Replay last hour</button>
+        </form>
+        {replayError && <p role="alert">{replayError}</p>}
+        {replay && <p>{new Date(replay.start).toLocaleString()} – {new Date(replay.end).toLocaleString()}
+          {' · '}{replay.gaps} gaps ({replay.gap_seconds.toFixed(0)} s)
+          <br />CPU · {replay.cpu_percent.breaches} samples above limit · {replay.cpu_percent.seconds.toFixed(0)} s · peak {replay.cpu_percent.peak.toFixed(1)}%
+          <br />Memory · {replay.memory_usage.breaches} samples above limit · {replay.memory_usage.seconds.toFixed(0)} s · peak {fmtBytes(replay.memory_usage.peak)}
+        </p>}
         {historyError && <div role="alert">{historyError}</div>}
         <div className="section-header" style={{ marginBottom: 12 }}>
           <div className="section-title">Last hour of usage</div>
@@ -186,11 +207,11 @@ export default function ContainerDetail({ container, onClose }: ContainerDetailP
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 28 }}>
           <div className="card" style={{ padding: 16 }}>
             <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 8 }}>CPU %</div>
-            <TrendChart history={history ?? []} metric="cpu" />
+            <TrendChart history={history ?? []} metric="cpu" limit={replay?.cpu_percent.limit} />
           </div>
           <div className="card" style={{ padding: 16 }}>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 8 }}>Memory %</div>
-            <TrendChart history={history ?? []} metric="memory" />
+            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 8 }}>Memory MiB</div>
+            <TrendChart history={history ?? []} metric="memory" limit={replay && replay.memory_usage.limit / 1048576} />
           </div>
         </div>
 

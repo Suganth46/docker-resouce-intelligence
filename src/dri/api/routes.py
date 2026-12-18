@@ -143,6 +143,35 @@ async def get_metrics(
         )
 
 
+@router.get("/insights/savings")
+async def savings_report():
+    from ..core.insights import savings
+    import asyncio
+
+    if not agent or not agent.docker_client:
+        raise HTTPException(503, "Docker unavailable")
+    recommendations = await get_recommendations(7, 0.2, False)
+
+    def limits():
+        return {c.id[:12]: c.attrs["HostConfig"] for c in agent.docker_client.containers.list()}
+
+    return savings([r.model_dump() for r in recommendations.recommendations],
+                   await asyncio.to_thread(limits))
+
+
+@router.get("/insights/{container_id}/replay")
+async def replay_limits(container_id: str, cpu_pct: float = Query(gt=0, le=100000),
+                        memory_bytes: int = Query(gt=0), minutes: int = Query(60, ge=1, le=10080)):
+    from ..core.insights import replay
+    import asyncio
+
+    rows = await storage.get_recent_metrics(container_id, minutes=minutes)
+    if not rows:
+        raise HTTPException(404, "No observations")
+    interval = agent.config.collector_interval if agent else 5
+    return await asyncio.to_thread(replay, rows, cpu_pct, memory_bytes, interval)
+
+
 @router.get("/metrics/{container_id}/history")
 async def history(container_id: str, minutes: int = Query(60, ge=1, le=1440),
                   points: int = Query(120, ge=2, le=500)):
@@ -158,6 +187,7 @@ async def history(container_id: str, minutes: int = Query(60, ge=1, le=1440),
             if row.timestamp.tzinfo is None else row.timestamp.astimezone(timezone.utc),
             "cpu_percent": row.cpu_percent,
             "memory_percent": row.memory_percent,
+            "memory_usage": row.memory_usage,
         }
         for row in rows
     ]

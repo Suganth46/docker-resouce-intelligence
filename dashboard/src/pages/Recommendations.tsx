@@ -60,6 +60,14 @@ function MemoryTrendCell({ rec }: { rec: Recommendation }) {
   );
 }
 
+function download(value: unknown, filename: string) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }));
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
 function RecRow({ rec }: { rec: Recommendation }) {
   return (
     <tr>
@@ -69,6 +77,9 @@ function RecRow({ rec }: { rec: Recommendation }) {
         <span style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: 'monospace' }}>
           {rec.container_id}
         </span>
+        <button className="btn btn-secondary" onClick={() => download(rec, rec.container_id + '.json')}>
+          Save limits
+        </button>
       </td>
       <td>
         {/* CPU — larger tabular-nums */}
@@ -146,6 +157,7 @@ export default function Recommendations() {
   const { intervalMs } = usePollingInterval();
   const recInterval = Math.max(60_000, intervalMs * 6);
   const { data, loading, error } = usePolling(() => api.recommendations(), recInterval);
+  const { data: savings, error: savingsError } = usePolling(api.savings, recInterval);
   const [infoDismissed, setInfoDismissed] = useState(false);
 
   return (
@@ -159,6 +171,18 @@ export default function Recommendations() {
       </div>
 
       <div className="page-body">
+        {savingsError && <ErrorBanner message={savingsError} />}
+        {savings && <details className="card" style={{ padding: 16, marginBottom: 16 }}>
+          <summary>Reclaimable limits · {(savings.totals.cpu_saved_pct / 100).toFixed(2)} cores
+            {' · '}{fmtBytes(savings.totals.memory_saved_bytes)}</summary>
+          <p>Unlimited resources are excluded. Estimates use the recommended limits.</p>
+          {savings.rows.map(row => <p key={row.container_id}>
+            {row.name} · {row.cpu_saved_pct === null ? 'Unlimited CPU' : (row.cpu_saved_pct / 100).toFixed(2) + ' cores'}
+            {' · '}{row.memory_saved_bytes === null ? 'Unlimited memory' : fmtBytes(row.memory_saved_bytes)}
+            {' · '}{row.confidence} confidence · {row.coverage}
+          </p>)}
+          <button className="btn btn-secondary" onClick={() => download(savings, 'savings.json')}>Export JSON</button>
+        </details>}
         {error && <ErrorBanner message={error} />}
         {loading && !data && <Spinner />}
 
