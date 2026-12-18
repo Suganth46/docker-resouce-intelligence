@@ -18,6 +18,7 @@ from ..core.recommender import ResourceRecommender
 from ..core.background import RecommendationCacheWorker
 from ..config import DRIConfig
 from . import routes
+from .access import Access
 
 logger = get_logger("api")
 
@@ -183,7 +184,11 @@ class DRIAPIServer:
         app.include_router(routes.health_router)
 
         # Include protected API routes with API key verification dependency
-        app.include_router(routes.router, dependencies=[Depends(verify_api_key)])
+        access = Access()
+        access.install(app)
+        app.state.access = access
+        authorize = access.authorize if access.enabled else verify_api_key
+        app.include_router(routes.router, dependencies=[Depends(authorize)])
 
         # Health alias at /health (unauthenticated)
         @app.get("/health", response_model=routes.HealthCheckResponse, tags=["health"])
@@ -192,7 +197,8 @@ class DRIAPIServer:
             return await routes.health_check()
 
         # Prometheus metrics endpoint (protected by API key when configured)
-        @app.get("/metrics", dependencies=[Depends(verify_api_key)])
+        scrape_auth = access.authorize if access.enabled and not self.config.api.api_key else verify_api_key
+        @app.get("/metrics", dependencies=[Depends(scrape_auth)])
         async def prometheus_metrics() -> Response:
             """Prometheus metrics endpoint."""
             return Response(

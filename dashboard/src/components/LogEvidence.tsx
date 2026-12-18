@@ -64,7 +64,7 @@ export function LogEvidence({ containerId }: Props) {
             <p>{data.llm_summary.root_cause} <span className="badge badge-neutral">{data.llm_summary.confidence} confidence</span></p>
             <ul>{data.llm_summary.suggested_actions.map((action, i) => <li key={i}>{action}</li>)}</ul>
             <small>AI-generated, advisory · {data.llm_summary.model} · <code>{data.llm_summary.latency_ms} ms</code></small>
-          </> : <button className="badge badge-info" onClick={analyze}><IconRun /> Analyze with AI</button>}
+          </> : <button data-operator className="badge badge-info" onClick={analyze}><IconRun /> Analyze with AI</button>}
         {aiError && <p role="status">{aiError}</p>}
       </section>}
       {data.top_templates.length ? <div style={{ overflowX: 'auto' }}>

@@ -14,6 +14,7 @@ async function request<T>(path: string, params?: Record<string, string | number>
   }
   const res = await fetch(url.toString(), {
     method,
+    credentials: "include",
     headers: Object.keys(headers).length > 0 ? headers : undefined,
   });
   if (!res.ok) {

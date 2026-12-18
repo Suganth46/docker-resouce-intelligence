@@ -1,3 +1,4 @@
+import { Session } from './components/Session';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { PollingProvider } from './hooks/PollingContext';
 import { Sidebar } from './components/Sidebar';
@@ -11,7 +12,7 @@ import Policies from './pages/Policies';
 
 export default function App() {
   return (
-    <PollingProvider>
+    <Session><PollingProvider>
       <BrowserRouter>
         <div className="app-shell">
           <Sidebar />
@@ -28,6 +29,6 @@ export default function App() {
           </main>
         </div>
       </BrowserRouter>
-    </PollingProvider>
+    </PollingProvider></Session>
   );
 }
