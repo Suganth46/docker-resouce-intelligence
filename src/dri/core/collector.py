@@ -1,6 +1,7 @@
 """Docker stats collector for streaming container metrics."""
 
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 import json
 from datetime import datetime, timezone
 from typing import AsyncIterator, Optional, Dict, Any, List, cast
@@ -26,6 +27,9 @@ class DockerStatsCollector:
         self.docker_host = docker_host
         self.client: Optional[docker.DockerClient] = None
         self._running = False
+        workers = 8
+        self._stats_pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="dri-stats")
+        self._stats_slots = asyncio.Semaphore(workers)
 
     async def connect(self) -> None:
         """Connect to Docker daemon."""
@@ -120,11 +124,17 @@ class DockerStatsCollector:
                 logger.debug(f"Failed to collect stats for {container.name}: {e}")
                 return {}
 
+        # Queue time is independent of the per-request Docker timeout.
+        await self._stats_slots.acquire()
         try:
-            stats_data = await asyncio.wait_for(
-                loop.run_in_executor(None, _get_stats),
-                timeout=5
-            )
+            request = loop.run_in_executor(self._stats_pool, _get_stats)
+        except Exception:
+            self._stats_slots.release()
+            raise
+        # A timed-out SDK call still occupies a worker until the socket returns.
+        request.add_done_callback(lambda _: self._stats_slots.release())
+        try:
+            stats_data = await asyncio.wait_for(asyncio.shield(request), timeout=5)
 
             if not stats_data:
                 return None
@@ -290,4 +300,5 @@ class DockerStatsCollector:
     def stop(self) -> None:
         """Stop streaming metrics."""
         self._running = False
+        self._stats_pool.shutdown(wait=False, cancel_futures=True)
         logger.info("Stats collector stopped")
