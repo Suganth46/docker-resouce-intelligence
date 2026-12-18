@@ -1,21 +1,21 @@
 # Multi-stage Dockerfile for DRI Agent
 
 # Build stage — python:3.11-slim is already in the local Docker cache.
-# numpy, scipy, and all other dependencies are installed via pre-built
+# numpy, and all other dependencies are installed via pre-built
 # manylinux2014 wheels on linux/amd64, so no gcc/python3-dev is required.
 FROM python:3.11-slim AS builder
 
 WORKDIR /build
 
 # Copy project files needed for packaging
-COPY requirements.txt pyproject.toml README.md LICENSE ./
+COPY runtime-py311.lock pyproject.toml README.md LICENSE ./
 COPY src/ ./src/
 
 # Keep the entire runtime dependency set in the directory copied below.
 # A build may supply its enterprise/proxy CA bundle as a BuildKit secret.
 RUN --mount=type=secret,id=build_ca \
     if [ -f /run/secrets/build_ca ]; then export PIP_CERT=/run/secrets/build_ca; fi && \
-    pip install --no-cache-dir --timeout 120 --user -r requirements.txt ".[timescaledb]"
+    pip install --no-cache-dir --timeout 120 --user -c runtime-py311.lock ".[timescaledb]"
 
 # Runtime stage
 FROM python:3.11-slim

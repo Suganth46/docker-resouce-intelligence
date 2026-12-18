@@ -403,6 +403,11 @@ python -m pip install psycopg2-binary
 
 ### Advanced forecasting (statsmodels)
 
+The standard agent image uses NumPy linear regression (`linear_regression`).
+Install the optional forecasting extra below for Holt support. The Python 3.11
+image pins runtime packages in `runtime-py311.lock`. Refresh it with the
+command in its header after changing project dependencies.
+
 ```bash
 pip install ".[forecasting]"
 ```
