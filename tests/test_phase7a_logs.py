@@ -245,3 +245,11 @@ async def test_reconnect_and_unsupported_driver():
     assert status["containers"]["reader"]["lines_ingested"] == 2
     assert status["containers"]["reader"]["last_line_ts"] is not None
     assert status["totals"]["lines_ingested"] == 2
+
+
+def test_tty_frames_bytes_before_decoding():
+    from dri.core.log_collector import tty_lines
+
+    data = "INFO café\r\nWARN slow\nfinal".encode()
+    assert list(tty_lines(bytes([b]) for b in data)) == data.splitlines(keepends=True)
+    assert list(tty_lines([b"overflow\nok\n"], limit=4)) == [b"over", b"ok\n"]

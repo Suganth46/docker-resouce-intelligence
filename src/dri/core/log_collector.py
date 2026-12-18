@@ -29,6 +29,19 @@ from .storage_base import StorageBackend
 logger = logging.getLogger(__name__)
 
 
+def tty_lines(stream, limit=1024 * 1024):
+    """Frame raw TTY bytes before decoding. Drop overflow until the next newline."""
+    pending = bytearray()
+    for chunk in stream:
+        for part in chunk.splitlines(keepends=True):
+            pending.extend(part[:limit - len(pending)])
+            if part.endswith(b"\n"):
+                yield bytes(pending)
+                pending.clear()
+    if pending:
+        yield bytes(pending)
+
+
 class DockerLogCollector:
     def __init__(
         self,
@@ -116,6 +129,8 @@ class DockerLogCollector:
         try:
             self._update_status(cid, state="following")
             stream = container.logs(stream=True, follow=True, timestamps=True, since=second)
+            if container.attrs.get("Config", {}).get("Tty") is True:
+                stream = tty_lines(stream)
             for raw in stream:
                 if not self._running:
                     break
