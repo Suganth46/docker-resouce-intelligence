@@ -150,11 +150,18 @@ class StorageConfig(ConfigModel):
 class APIConfig(ConfigModel):
     """HTTP API configuration."""
     host: str = "0.0.0.0"
-    port: int = Field(8000, ge=1, le=65535)
+    port: int = 8000
     enable_cors: bool = True
     allowed_origins: List[str] = Field(default_factory=lambda: ["*"])
     prometheus_metrics: bool = True
     api_key: Optional[str] = None
+
+    @field_validator("port")
+    @classmethod
+    def valid_port(cls, value):
+        if not 1 <= value <= 65535:
+            raise ValueError("Invalid API port")
+        return value
 
 
 class LLMConfig(ConfigModel):

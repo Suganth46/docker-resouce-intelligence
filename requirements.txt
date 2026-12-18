@@ -6,7 +6,6 @@ aiohttp>=3.9.0
 
 # Database & Storage
 sqlalchemy>=2.0.0
-# asyncpg>=0.29.0  # driver supplied by the timescaledb extra; see docs/timescaledb-migration.md
 
 # Web Framework & API
 fastapi>=0.104.0
