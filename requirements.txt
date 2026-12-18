@@ -6,7 +6,6 @@ aiohttp>=3.9.0
 
 # Database & Storage
 sqlalchemy>=2.0.0
-influxdb-client>=1.18.0  # client library only; InfluxDB export is planned
 
 # Web Framework & API
 fastapi>=0.104.0
