@@ -4,6 +4,7 @@ import asyncio
 import signal
 import sys
 import uuid
+import time
 from datetime import datetime, timezone
 from typing import Optional
 import docker
@@ -90,6 +91,10 @@ class DRIAgent:
         # Counters for monitoring
         self.alerts_generated = 0
         self.actions_executed = 0
+        self.loop_lag = 0.0
+        self.database_latency = 0.0
+        self.database_ok = True
+        self.failed_loops = set()
 
         # Event & restart tracking
         self.restart_counts: dict[str, int] = {}
@@ -262,6 +267,42 @@ class DRIAgent:
         if self.policy_engine:
             self.policy_engine.clear_violations(container_id)
         self._oom_last_alerted.pop(container_id, None)
+
+    def healthy(self):
+        stale_after = max(30, 3 * self.config.collector_interval)
+        return (self.database_ok and not self.failed_loops and self.collector is not None
+                and time.monotonic() - self.collector.last_success < stale_after)
+
+    async def _monitor(self):
+        from sqlalchemy import text
+
+        def ping():
+            with self.storage.engine.connect() as connection:
+                connection.execute(text("SELECT 1"))
+
+        while self.running:
+            deadline = time.monotonic() + 1
+            await asyncio.sleep(1)
+            self.loop_lag = max(0, time.monotonic() - deadline)
+            if self.storage:
+                started = time.monotonic()
+                try:
+                    await asyncio.wait_for(asyncio.to_thread(ping), timeout=3)
+                    self.database_ok = True
+                except Exception:
+                    self.database_ok = False
+                self.database_latency = time.monotonic() - started
+
+    async def _supervise(self, service):
+        while self.running:
+            try:
+                await service()
+            except Exception as exc:
+                logger_module.error(f"{service.__name__} failed: {exc}")
+            if self.running:
+                self.failed_loops.add(service.__name__)
+                await asyncio.sleep(2)
+                self.failed_loops.discard(service.__name__)
 
     async def _collect_metrics_loop(self) -> None:
         """Continuously collect metrics."""
@@ -657,10 +698,11 @@ class DRIAgent:
         try:
             # Concurrently run all agent loops + the HTTP API server
             tasks = [
-                self._collect_metrics_loop(),
+                self._monitor(),
+                self._supervise(self._collect_metrics_loop),
                 self._aggregate_metrics_loop(),
                 self._policy_check_loop(),
-                self._event_listener_loop(),
+                self._supervise(self._event_listener_loop),
                 self._recommendation_cache_loop(),
                 self._container_status_loop(),
             ]

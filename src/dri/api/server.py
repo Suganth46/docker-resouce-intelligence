@@ -18,6 +18,7 @@ from ..core.recommender import ResourceRecommender
 from ..core.background import RecommendationCacheWorker
 from ..config import DRIConfig
 from . import routes
+from .prometheus import snapshot
 
 logger = get_logger("api")
 
@@ -196,7 +197,7 @@ class DRIAPIServer:
         async def prometheus_metrics() -> Response:
             """Prometheus metrics endpoint."""
             return Response(
-                content=generate_latest(REGISTRY),
+                content=generate_latest(REGISTRY) + snapshot(self.aggregator, self.agent),
                 media_type="text/plain",
             )
 

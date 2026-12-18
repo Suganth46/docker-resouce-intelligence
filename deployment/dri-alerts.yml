@@ -1,0 +1,17 @@
+groups:
+  - name: dri
+    rules:
+      - alert: DRICollectionFailures
+        expr: increase(dri_collection_failures_total[5m]) > 5
+        annotations:
+          summary: Docker collection is repeatedly failing
+      - alert: DRIAgentSlow
+        expr: dri_loop_lag_seconds > 1 or dri_database_latency_seconds > 1 or dri_collection_duration_seconds > 30
+        for: 2m
+        annotations:
+          summary: DRI processing has been slow for two minutes
+      - alert: DRILogBacklog
+        expr: dri_log_queue_depth > 500
+        for: 5m
+        annotations:
+          summary: DRI log ingestion is falling behind
