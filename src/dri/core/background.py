@@ -98,6 +98,8 @@ class RecommendationCacheWorker:
     async def _refresh_all(self) -> int:
         """Recompute recommendations and forecasts for all known containers."""
         container_ids = list(self.aggregator._windows.keys())
+        if container_ids or self.aggregator.metrics_processed:
+            await self.storage.prune_caches(container_ids)
         if not container_ids:
             logger.debug("No containers in aggregator window — skipping cache refresh")
             self.computing = frozenset()

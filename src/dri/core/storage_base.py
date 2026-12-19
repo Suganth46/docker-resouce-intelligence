@@ -58,6 +58,10 @@ class StorageBackend(ABC):
         """
 
     @abstractmethod
+    async def prune_caches(self, active_ids: List[str]) -> None:
+        """Remove cached results outside the current container inventory."""
+
+    @abstractmethod
     async def cleanup_old_data(self, retention_hours: int = 168) -> None:
         """Delete metrics older than *retention_hours*.
 

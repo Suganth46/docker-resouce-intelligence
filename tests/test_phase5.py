@@ -315,6 +315,14 @@ async def test_forecast_cache_stored_and_served():
         f"forecast() should not be called on a cache hit, but was {call_count} time(s)"
     )
 
+    await storage.save_forecast_cache(
+        "abc123", "memory_percent", 24, fake_forecast, datetime.utcnow() - timedelta(hours=2)
+    )
+    async with AsyncClient(transport=ASGITransport(app=server.app), base_url="http://test") as client:
+        response = await client.get("/api/v1/forecast/abc123")
+        assert response.status_code == 404  # Recomputed without any sample history.
+        assert call_count == 1
+
     await storage.close()
 
 
@@ -489,6 +497,10 @@ async def test_recommendations_force_true_recomputes():
     route_module.set_dependencies(storage, aggregator, pe, None, server.recommender, server.forecaster)
 
     async with AsyncClient(transport=ASGITransport(app=server.app), base_url="http://test") as client:
+        custom = await client.get("/api/v1/recommendations?lookback_days=30&safety_margin=0.9")
+        row = custom.json()["recommendations"][0]
+        assert (row["lookback_days"], row["safety_margin"]) == (30, 0.9)
+        call_count = 0
         resp = await client.get("/api/v1/recommendations?force=true")
         assert resp.status_code == 200
 

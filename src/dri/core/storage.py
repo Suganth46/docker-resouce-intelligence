@@ -341,6 +341,17 @@ class SQLStorage(StorageBackend):
             except Exception as e:
                 logger.error(f"Failed to save action: {e}")
 
+    async def prune_caches(self, active_ids):
+        """Discard results for containers no longer present in the inventory."""
+        def prune():
+            with self.SessionLocal.begin() as session:
+                for model in (RecommendationCache, ForecastCache):
+                    session.query(model).filter(model.container_id.not_in(active_ids)).delete(
+                        synchronize_session=False
+                    )
+
+        await asyncio.to_thread(prune)
+
     async def cleanup_old_data(self, retention_hours: int = 168) -> None:
         """Clean up metrics older than retention period."""
         async with self.get_session() as session:
@@ -348,16 +359,18 @@ class SQLStorage(StorageBackend):
 
             def _cleanup() -> int:
                 cutoff = datetime.now(timezone.utc) - timedelta(hours=retention_hours)
-                deleted = session.query(MetricsSample).filter(
-                    MetricsSample.timestamp < cutoff
-                ).delete()
+                deleted = 0
+                for model in (MetricsSample, AlertRecord, ActionRecord, DockerEventRecord):
+                    deleted += session.query(model).filter(model.timestamp < cutoff).delete()
+                for model in (RecommendationCache, ForecastCache):
+                    deleted += session.query(model).filter(model.computed_at < cutoff).delete()
                 session.commit()
                 return int(deleted)
 
             try:
                 deleted = await loop.run_in_executor(None, _cleanup)
                 if deleted > 0:
-                    logger.info(f"Cleaned up {deleted} old metric samples")
+                    logger.info(f"Cleaned up {deleted} expired records")
             except Exception as e:
                 logger.error(f"Failed to cleanup old data: {e}")
 
