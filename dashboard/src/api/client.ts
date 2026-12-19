@@ -10,6 +10,7 @@ async function request<T>(path: string, params?: Record<string, string | number>
     Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, String(v)));
   }
   const res = await fetch(url.toString(), {
+    credentials: "include",
     method,
   });
   if (!res.ok) {

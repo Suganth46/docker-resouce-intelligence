@@ -27,10 +27,10 @@ export function Decisions({ interval }: { interval: number }) {
         {' '}{row.container_name} · {row.action} · {new Date(row.timestamp).toLocaleString()} · {row.actor}
         <div>{row.reason} {row.parameters && <code>{JSON.stringify(row.parameters)}</code>}</div>
         {latest && row.state === "executed" && row.previous &&
-          <button className="btn btn-secondary" disabled={busy}
+          <button data-operator className="btn btn-secondary" disabled={busy}
             onClick={() => choose(row.action_id, "rollback")}>Roll back</button>}
         {latest && row.state === 'pending' && ['approve', 'reject'].map(choice =>
-          <button className="btn btn-secondary" key={choice} disabled={busy}
+          <button data-operator className="btn btn-secondary" key={choice} disabled={busy}
             onClick={() => choose(row.action_id, choice)}>{choice}</button>)}
       </div>;
     })}
