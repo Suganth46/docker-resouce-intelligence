@@ -1,3 +1,4 @@
+import { Decisions } from '../components/Decisions';
 import { api, type ActionRecord } from '../api/client';
 import { usePolling } from '../hooks/usePolling';
 import { usePollingInterval } from '../hooks/PollingContext';
@@ -83,6 +84,7 @@ export default function ActionsHistory() {
       </div>
 
       <div className="page-body">
+        <Decisions interval={intervalMs} />
         {error && <ErrorBanner message={error} />}
         {loading && !data && <Spinner />}
 

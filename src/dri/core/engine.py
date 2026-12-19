@@ -170,6 +170,9 @@ class PolicyEngine:
                             metric=rule.metric,
                             current_value=self._get_metric_value(rule.metric, metrics),
                             threshold=rule.value,
+                            mode=policy.mode or self.config.mode,
+                            policy_name=policy.name,
+                            rule=rule.model_dump(),
                             message=f"{rule.metric} {rule.operator} {rule.value}{_metric_unit(rule.metric)} for {violation_duration:.0f}s",
                         )
                         alerts.append(alert)

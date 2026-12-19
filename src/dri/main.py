@@ -20,6 +20,7 @@ from .core.storage import MetricsStorage
 from .core.storage_base import StorageBackend
 from .core.aggregator import MetricsAggregator
 from .core.engine import PolicyEngine
+from .core.decisions import Decisions
 from .events.listener import DockerEventListener
 from .actions.throttle import ThrottleAction
 from .actions.isolate import IsolateAction
@@ -100,6 +101,7 @@ class DRIAgent:
         # Per-(container_id, rule_key) action cooldown to prevent repeating
         # the same throttle/isolate/restart/webhook every policy-check tick.
         # Key: (container_id, alert_type, metric), Value: last-fired timestamp.
+        self.decisions = Decisions(self)
         self._excluded_action_ids = set()
         self._action_cooldowns: dict[tuple, datetime] = {}
         self._ACTION_COOLDOWN_SECONDS: int = 120  # 2 minutes between repeats
@@ -367,6 +369,7 @@ class DRIAgent:
         while self.running:
             try:
                 await asyncio.sleep(self.config.policy_check_interval)
+                await self.decisions.expire()
 
                 if not self.running:
                     break
@@ -500,6 +503,16 @@ class DRIAgent:
                     return  # still within cooldown, skip
             self._action_cooldowns[cooldown_key] = now
 
+            if alert.alert_type in ("throttle", "isolate", "restart", "webhook"):
+                await self.decisions.propose(alert)
+        except Exception:
+            logger_module.exception("Could not persist or process policy decision")
+
+    async def _execute_action(self, alert):
+        if self.aggregator and self.aggregator.is_container_stopped(alert.container_id):
+            return None
+        now = datetime.now(timezone.utc)
+        try:
             action: Optional[Action] = None
             result: dict = {"success": False, "error": "no handler matched"}
 
@@ -591,6 +604,7 @@ class DRIAgent:
                 await self.storage.save_action(action)
                 if action.success:
                     self.actions_executed += 1
+            return action
 
         except Exception as e:
             logger_module.error(f"Failed to handle alert action: {e}")

@@ -128,6 +128,9 @@ class Alert:
     threshold: float
     message: str
     acknowledged: bool = False
+    mode: Optional[str] = None
+    policy_name: Optional[str] = None
+    rule: Optional[Dict[str, Any]] = None
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert to dictionary, serializing datetime."""
