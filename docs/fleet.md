@@ -35,3 +35,35 @@ and approved commands. Delete only acknowledged records from the local spool.
   first and keep the previous endpoint until hosts drain old queues. Keep the
   original agent and spool available for rollback. Clock skew can prematurely
   expire commands, so synchronize all hosts before enrollment.
+
+## Run a receiver and host collector
+
+Use a dedicated single-worker receiver. Generate separate random credentials
+with at least 32 bytes of entropy for each host and for the approving operator.
+Keep the host token in a mode 0600 file and set DRI_FLEET_REGISTRY on the server
+to the path to a private JSON object mapping host IDs to lists of lowercase
+SHA-256 hex digests of the tokens without trailing newlines. Set
+DRI_OPERATOR_SHA256 to the distinct operator digest. Set DRI_FLEET_DATA to
+a private persistent directory. The registry is re-read on each request.
+Remove a digest to revoke it. Rotate with an atomic file replacement.
+
+```sh
+uvicorn dri.fleet.central:create_app --factory --host 0.0.0.0 --port 8443 \
+  --ssl-keyfile server.key --ssl-certfile server.crt --no-proxy-headers
+```
+
+On the Docker host, run the following with a writable spool on persistent
+private storage. Omit --ca for a public trust root.
+
+```sh
+python -m dri.fleet.agent --host worker-1 --server https://central.example:8443 \
+  --token-file /run/secrets/agent --ca /etc/dri/ca.crt --spool /var/lib/dri/outbox.db
+```
+
+POST an authenticated Command to /fleet/v1/approved-restarts with the operator
+bearer token to approve a restart. Use a fresh UUID and an expiry at most five
+minutes ahead. Only running containers labelled `dri.remote-restart=true`
+are eligible. The agent refuses other action kinds. Back up the receiver
+databases, including receipt IDs, and preserve command claims on the agent.
+The outbox holds the latest 10,000 observations. Command claims and central
+receipts are retained for replay protection. Monitor disk use.
