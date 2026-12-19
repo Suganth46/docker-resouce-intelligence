@@ -1,0 +1,25 @@
+name: Detection benchmark
+on:
+  pull_request:
+    paths: ['benchmarks/faults.py', '.github/workflows/faults.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scenarios:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install .
+      - run: python benchmarks/faults.py all > detection.json
+      - run: python -c 'import json; print(json.load(open("detection.json"))["summary"])'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: detection
+          path: detection.json
