@@ -279,6 +279,8 @@ export const api = {
   health: () => request<HealthData>('/api/v1/health'),
   metrics: (container_id?: string) =>
     request<MetricsList>('/api/v1/metrics', container_id ? { container_id } : undefined),
+  acknowledge: (id: string) =>
+    request<{ acknowledged: boolean }>(`/api/v1/alerts/${encodeURIComponent(id)}/acknowledge`, {}, 'POST'),
   alerts: (limit = 100, offset = 0) =>
     request<AlertsData>('/api/v1/alerts', { limit, offset }),
   actions: (limit = 100, offset = 0) =>

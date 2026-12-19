@@ -190,6 +190,15 @@ async def get_alerts(
         )
 
 
+@router.post("/alerts/{alert_id}/acknowledge")
+async def acknowledge_alert(alert_id: str):
+    if not storage:
+        raise HTTPException(status_code=503, detail="Storage unavailable")
+    if not await storage.acknowledge_alert(alert_id):
+        raise HTTPException(status_code=404, detail="Alert not found")
+    return {"alert_id": alert_id, "acknowledged": True}
+
+
 @router.get("/actions/history", response_model=ActionHistoryListResponse)
 async def get_action_history(
     limit: int = Query(100, ge=1, le=1000),

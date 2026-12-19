@@ -486,6 +486,12 @@ async def test_aggregator_works_with_timescale_storage(storage):
     assert 0.0 <= result.memory_percent_5m <= 100.0
 
 
+async def test_timescale_ack(storage):
+    from tests.test_acknowledgement import check_ack
+
+    await check_ack(storage)
+
+
 async def test_log_batch_filter_and_retention(storage):
     from tests.test_phase7a_logs import check_storage
 

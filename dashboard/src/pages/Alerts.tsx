@@ -48,7 +48,7 @@ function SortButton({ label, sortKey, current, dir, onSort }: {
 
 export default function Alerts() {
   const { intervalMs } = usePollingInterval();
-  const { data, loading, error } = usePolling(() => api.alerts(200), intervalMs);
+  const { data, loading, error, refresh } = usePolling(() => api.alerts(200), intervalMs);
   const [sortKey, setSortKey] = useState<SortKey>('timestamp');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
 
@@ -117,7 +117,7 @@ export default function Alerts() {
                     </thead>
                     <tbody>
                       {sorted.map(a => (
-                        <AlertRow key={a.alert_id} alert={a} />
+                        <AlertRow key={a.alert_id} alert={a} refresh={refresh} />
                       ))}
                     </tbody>
                   </table>

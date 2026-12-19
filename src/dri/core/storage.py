@@ -374,6 +374,15 @@ class SQLStorage(StorageBackend):
             except Exception as e:
                 logger.error(f"Failed to cleanup old data: {e}")
 
+    async def acknowledge_alert(self, alert_id: str) -> bool:
+        def update():
+            with self.SessionLocal.begin() as session:
+                return bool(session.query(AlertRecord).filter_by(id=alert_id).update(
+                    {AlertRecord.acknowledged: True}, synchronize_session=False
+                ))
+
+        return await asyncio.to_thread(update)
+
     async def get_recent_alerts(
         self,
         limit: int = 100,
