@@ -143,6 +143,26 @@ async def get_metrics(
         )
 
 
+@router.get("/metrics/{container_id}/history")
+async def history(container_id: str, minutes: int = Query(60, ge=1, le=1440),
+                  points: int = Query(120, ge=2, le=500)):
+    """Sample ordered rows at evenly spaced indices, including both ends."""
+    if not storage:
+        raise HTTPException(status_code=503, detail="Storage unavailable")
+    rows = await storage.get_recent_metrics(container_id, minutes=minutes)
+    if len(rows) > points:
+        rows = [rows[i * (len(rows) - 1) // (points - 1)] for i in range(points)]
+    return [
+        {
+            "timestamp": row.timestamp.replace(tzinfo=timezone.utc)
+            if row.timestamp.tzinfo is None else row.timestamp.astimezone(timezone.utc),
+            "cpu_percent": row.cpu_percent,
+            "memory_percent": row.memory_percent,
+        }
+        for row in rows
+    ]
+
+
 @router.get("/alerts", response_model=AlertsResponse)
 async def get_alerts(
     limit: int = Query(100, ge=1, le=1000),
