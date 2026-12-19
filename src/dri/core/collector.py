@@ -3,6 +3,7 @@
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 import json
+import time
 from datetime import datetime, timezone
 from typing import AsyncIterator, Optional, Dict, Any, List, cast
 import docker
@@ -25,6 +26,9 @@ class DockerStatsCollector:
             docker_host: Docker daemon URL. If None, uses default.
         """
         self.docker_host = docker_host
+        self.failures = 0
+        self.duration = 0.0
+        self.last_success = time.monotonic()
         self.client: Optional[docker.DockerClient] = None
         self._running = False
         workers = 8
@@ -69,7 +73,7 @@ class DockerStatsCollector:
             return containers
         except Exception as e:
             logger.error(f"Failed to get containers: {e}")
-            return []
+            raise
 
     async def get_all_containers(self, *, raise_on_error: bool = False) -> list:
         """Get list of ALL containers, including stopped/exited/paused ones.
@@ -266,6 +270,7 @@ class DockerStatsCollector:
 
         while self._running:
             try:
+                started = time.monotonic()
                 containers = await self.get_containers()
                 consecutive_errors = 0
 
@@ -275,6 +280,10 @@ class DockerStatsCollector:
                     return_exceptions=False,
                 )
 
+                self.duration = time.monotonic() - started
+                self.failures += results.count(None)
+                if not containers or any(results):
+                    self.last_success = time.monotonic()
                 for metrics in results:
                     if metrics is not None:
                         yield metrics
@@ -282,6 +291,7 @@ class DockerStatsCollector:
                 await asyncio.sleep(interval)
 
             except Exception as e:
+                self.failures += 1
                 consecutive_errors += 1
                 logger.error(f"Error in metrics stream: {e} (attempt {consecutive_errors})")
 

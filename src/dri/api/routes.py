@@ -95,7 +95,7 @@ async def health_check() -> HealthCheckResponse:
         actions_executed = agent.actions_executed if agent else 0
 
         return HealthCheckResponse(
-            status="healthy",
+            status="healthy" if agent is None or agent.healthy() else "degraded",
             version="0.1.0",
             timestamp=datetime.now(timezone.utc),
             uptime_seconds=uptime,
