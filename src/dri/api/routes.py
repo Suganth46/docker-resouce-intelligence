@@ -645,6 +645,12 @@ async def audit_log(container_id: Optional[str] = None, state: Optional[str] = N
 async def decide_action(action_id: str, decision: str, request: Request):
     if not agent:
         raise HTTPException(503, "Agent unavailable")
+    if decision == "rollback":
+        try:
+            await agent.decisions.rollback(action_id, getattr(request.state, "actor", "api"))
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        return {"accepted": True}
     if decision not in ("approve", "reject"):
         raise HTTPException(404, "Unknown decision")
     try:

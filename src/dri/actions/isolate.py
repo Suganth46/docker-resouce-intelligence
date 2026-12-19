@@ -42,13 +42,15 @@ class IsolateAction:
             try:
                 container = self.client.containers.get(container_id)
 
-                # Update container with cpuset
+                previous = container.attrs["HostConfig"].get("CpusetCpus", "")
                 container.update(cpuset_cpus=cpuset)
 
                 return {
                     "success": True,
                     "container_id": container_id,
                     "cpuset": cpuset,
+                    "previous": {"cpuset_cpus": previous},
+                    "parameters": {"cpuset_cpus": cpuset},
                 }
             except docker.errors.NotFound:
                 return {
