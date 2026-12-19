@@ -1,4 +1,6 @@
-version: "3.8"
+secrets:
+  api_key:
+    environment: DRI_API_KEY
 
 services:
   ollama:
@@ -39,9 +41,13 @@ services:
       context: ..
       dockerfile: deployment/Dockerfile
     container_name: dri-agent
+    group_add: ["${DOCKER_GID:?Set DOCKER_GID to the socket group ID}"]
+    secrets: [api_key]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - dri-data:/var/lib/dri
@@ -50,6 +56,8 @@ services:
       DRI_LLM_ENABLED: ${DRI_LLM_ENABLED:-true}
       DRI_LLM_BASE_URL: http://ollama:11434
       DRI_LLM_MODEL: ${DRI_LLM_MODEL:-qwen2.5:1.5b}
+      DRI_API_HOST: 0.0.0.0
+      DRI_API_KEY_FILE: /run/secrets/api_key
       DRI_LOG_LEVEL: "INFO"
       DRI_CONFIG: "/app/config/config.yaml"
     networks:
@@ -63,10 +71,11 @@ services:
 
   # Optional: Prometheus for metrics scraping
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.5.0
     container_name: dri-prometheus
+    secrets: [api_key]
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
@@ -82,12 +91,11 @@ services:
     build:
       context: ..
       dockerfile: deployment/Dockerfile.dashboard
-      args:
-        VITE_API_BASE: "http://localhost:8000"
+    secrets: [api_key]
     container_name: dri-dashboard
     restart: unless-stopped
     ports:
-      - "5173:80"
+      - "127.0.0.1:5173:80"
     networks:
       - dri-network
     depends_on:
@@ -101,21 +109,21 @@ services:
   # Then update config/config.yaml:
   #   storage:
   #     backend: "timescaledb"
-  #     timescaledb_url: "postgresql+psycopg2://dri:secret@timescaledb:5432/dri"
+  #     timescaledb_url: "postgresql+psycopg2://dri:YOUR_PASSWORD@timescaledb:5432/dri"
   #
   # The agent image includes the synchronous PostgreSQL driver.
   # ---------------------------------------------------------------------------
   timescaledb:
-    image: timescale/timescaledb:latest-pg16
+    image: timescale/timescaledb:2.20.3-pg16
     profiles: ["timescale"]
     container_name: dri-timescaledb
     restart: unless-stopped
     environment:
       POSTGRES_USER: dri
-      POSTGRES_PASSWORD: secret
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
       POSTGRES_DB: dri
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - timescaledb-data:/var/lib/postgresql/data
     networks:

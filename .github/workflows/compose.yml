@@ -1,0 +1,31 @@
+name: Compose
+on:
+  pull_request:
+    paths: ['deployment/**', '.github/workflows/compose.yml']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify non-root agent, dashboard proxy and scrape target
+        working-directory: deployment
+        run: |
+          export DOCKER_GID=$(stat -c %g /var/run/docker.sock)
+          export DRI_API_KEY=$(openssl rand -hex 32)
+          export DRI_LLM_ENABLED=false
+          trap 'docker compose down -v' EXIT
+          docker compose up -d --build dri-agent dashboard prometheus
+          test "$(docker compose exec -T dri-agent id -u)" = 10001
+          curl -fsS --retry 20 --retry-all-errors --retry-delay 2 http://localhost:5173/api/v1/metrics >/dev/null
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/metrics)" = 401
+          for try in {1..30}; do
+            if curl -fsS http://localhost:9090/api/v1/targets | jq -e '.data.activeTargets[0].health == "up"'; then exit 0; fi
+            sleep 2
+          done
+          docker compose ps
+          exit 1

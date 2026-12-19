@@ -70,16 +70,11 @@ storage:
   # timescaledb_url: "postgresql+psycopg2://dri:secret@timescaledb:5432/dri"
 
 api:
-  host: "0.0.0.0"
+  host: "127.0.0.1"
   port: 8000
   enable_cors: true
-  # CORS allowed origins. Default is ["*"] for development.
-  # For production deployments, set this to the dashboard's actual origin(s) explicitly
-  # (e.g. ["http://localhost:5173"] or the production dashboard URL) rather than relying
-  # on the wildcard default, especially once API-key auth (P2-8) is in place and credentials matter.
-  # When set to specific origins (non-wildcard), allow_credentials is automatically enabled.
   allowed_origins:
-    - "*"
+    - "http://localhost:5173"
   prometheus_metrics: true   # Reserved setting. The API always registers /metrics.
   # Optional: When set, all /api/v1/* and /metrics endpoints require X-Api-Key header.
   # Leave null/commented out for local development without authentication.

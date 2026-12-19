@@ -166,7 +166,7 @@ npm run dev
 The dashboard opens at **http://localhost:5173**. To point it at a different backend:
 
 ```bash
-VITE_API_BASE=http://192.168.1.10:8000 VITE_API_KEY=your-api-key npm run dev
+VITE_API_BASE=http://192.168.1.10:8000 npm run dev
 ```
 
 **Dashboard views:**
@@ -191,6 +191,8 @@ As an alternative to the local quick start, run the agent, dashboard, Prometheus
 
 ```bash
 cd deployment
+export DOCKER_GID=$(stat -c %g /var/run/docker.sock)
+export DRI_API_KEY=$(openssl rand -hex 32)
 docker compose up -d --build
 ```
 
@@ -199,6 +201,18 @@ docker compose up -d --build
 | DRI Dashboard | http://localhost:5173 |
 | DRI Agent API | http://localhost:8000 |
 | Prometheus | http://localhost:9090 |
+
+Keep the exported variables for subsequent Compose commands or put them in
+a private untracked deployment/.env file (mode 0600). Set POSTGRES_PASSWORD
+before enabling the optional TimescaleDB profile. Existing data volumes must
+be writable by UID 10001. The socket group gives that user control over the
+host Docker daemon even with a read-only mount. Only run trusted agent code.
+
+The agent, nginx and Prometheus read the same runtime secret. This overrides
+the YAML API key in Compose. Anyone who can reach nginx can use its proxy.
+Keep the loopback bindings and use SSH forwarding for remote access
+(`ssh -L 5173:127.0.0.1:5173 host`), or add authentication and TLS at ingress.
+Use the Compose proxy for keyed APIs. Never put credentials in Vite variables.
 
 Stop the services with `docker compose down`.
 
@@ -429,7 +443,7 @@ aggregator_interval: 15
 policy_check_interval: 15
 ```
 
-**Dashboard not loading data.** Confirm the agent is running, CORS is enabled, and `VITE_API_BASE` / `VITE_API_KEY` match your backend.
+**Dashboard not loading data.** Confirm the agent is running, CORS is enabled, and `VITE_API_BASE` matches your backend.
 
 ---
 

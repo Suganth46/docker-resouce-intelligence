@@ -229,7 +229,7 @@ async def get_alerts(
             records = await storage.get_recent_alerts(limit=limit, offset=offset)
             total = await storage.count_alerts()
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"Storage error: {exc}") from exc
+            raise HTTPException(status_code=500, detail="Storage unavailable") from exc
 
         alert_responses = [
             AlertResponse(
@@ -285,7 +285,7 @@ async def get_action_history(
             records = await storage.get_recent_actions(limit=limit, offset=offset)
             total = await storage.count_actions()
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"Storage error: {exc}") from exc
+            raise HTTPException(status_code=500, detail="Storage unavailable") from exc
 
         action_responses = [
             ActionHistoryResponse(
@@ -336,7 +336,7 @@ async def get_events(
             )
             total = await storage.count_events(container_id=container_id)
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"Storage error: {exc}") from exc
+            raise HTTPException(status_code=500, detail="Storage unavailable") from exc
 
         event_responses = []
         for r in records:

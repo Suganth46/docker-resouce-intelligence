@@ -27,17 +27,18 @@ WORKDIR /app
 RUN test -s /etc/ssl/certs/ca-certificates.crt || (apt-get update && apt-get install -y ca-certificates && rm -rf /var/lib/apt/lists/*)
 
 # Copy Python dependencies (including installed dri package) from builder
-COPY --from=builder /root/.local /root/.local
+COPY --from=builder /root/.local /usr/local
 
 # Copy application source and config
 COPY src/ ./src/
 COPY config/ ./config/
 
 # Create data directory
-RUN mkdir -p /var/lib/dri
+RUN useradd -u 10001 --create-home dri && install -d -o dri -g dri /var/lib/dri
+USER dri
 
-# Set environment — run as root so the agent can access /var/run/docker.sock
-ENV PATH=/root/.local/bin:$PATH \
+ENV DRI_API_HOST=0.0.0.0
+ENV PATH=/usr/local/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONPATH=/app/src \

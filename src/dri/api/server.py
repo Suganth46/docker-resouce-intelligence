@@ -50,7 +50,7 @@ async def verify_api_key(
     import secrets
 
     if _configured_api_key is not None:
-        if not x_api_key or not secrets.compare_digest(x_api_key, _configured_api_key):
+        if not x_api_key or not secrets.compare_digest(x_api_key.encode(), _configured_api_key.encode()):
             raise HTTPException(
                 status_code=401,
                 detail="Invalid or missing API key",
@@ -175,8 +175,8 @@ class DRIAPIServer:
                 status_code=500,
                 content={
                     "status_code": 500,
-                    "error": type(exc).__name__,
-                    "message": str(exc),
+                    "error": "InternalServerError",
+                    "message": "Internal server error",
                     "timestamp": datetime.now(timezone.utc).isoformat(),
                 },
             )
