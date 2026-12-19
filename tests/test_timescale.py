@@ -126,6 +126,7 @@ async def storage():
     loop = asyncio.get_running_loop()
     def _drop():
         with st.engine.begin() as conn:
+            conn.execute(sa.text("DROP TABLE IF EXISTS dri_schema"))
             conn.execute(sa.text("DROP TABLE IF EXISTS pending_throttles"))
             conn.execute(sa.text("DROP TABLE IF EXISTS container_logs CASCADE"))
             conn.execute(sa.text("DROP TABLE IF EXISTS metrics_samples CASCADE"))
@@ -513,3 +514,17 @@ async def test_throttle_snapshot_round_trip(storage):
     assert (await storage.get_pending_throttles())[("abc123", "cpu")] == snapshot
     await storage.set_pending_throttle("abc123", "cpu", None)
     assert ("abc123", "cpu") not in await storage.get_pending_throttles()
+
+
+async def test_existing_timescale_version_and_data(storage):
+    import sqlalchemy as sa
+
+    await storage.save_metrics(_make_container_metrics())
+    with storage.engine.begin() as conn:
+        conn.exec_driver_sql("DROP TABLE dri_schema")
+        conn.exec_driver_sql("ALTER TABLE metrics_samples ALTER COLUMN memory_limit TYPE INTEGER")
+    await storage.init()
+    rows = await storage.get_recent_metrics("abc123")
+    assert len(rows) == 1
+    cols = sa.inspect(storage.engine).get_columns("metrics_samples")
+    assert isinstance(next(c["type"] for c in cols if c["name"] == "memory_limit"), sa.BigInteger)
