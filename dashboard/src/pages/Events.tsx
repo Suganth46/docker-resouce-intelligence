@@ -49,7 +49,7 @@ function EventRow({ event }: { event: DockerEvent }) {
       </td>
       <td style={{ fontSize: 12, color: 'var(--text-muted)' }}>
         {attrKeys.length > 0 ? (
-          <code style={{ fontSize: 11, background: 'rgba(255,255,255,0.05)', padding: '2px 6px', borderRadius: 4 }}>
+          <code style={{ fontSize: 11, background: 'var(--hover)', padding: '2px 6px', borderRadius: 4 }}>
             {JSON.stringify(event.attributes)}
           </code>
         ) : (
@@ -106,7 +106,7 @@ export default function Events() {
                 onChange={e => setSearch(e.target.value)}
                 style={{
                   background: 'var(--bg-card)',
-                  border: '1px solid rgba(255,255,255,0.1)',
+                  border: '1px solid var(--line-strong)',
                   borderRadius: 6,
                   padding: '6px 12px',
                   color: 'var(--text-primary)',

@@ -1,3 +1,4 @@
+import { connectionStatus } from '../utils/polling';
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { api } from '../api/client';
@@ -93,7 +94,8 @@ function fmtUptime(s: number): string {
 export const Sidebar: React.FC = () => {
   const loc = useLocation();
   const { intervalMs } = usePollingInterval();
-  const { data } = usePolling(() => api.health(), intervalMs);
+  const { data, error } = usePolling(() => api.health(), intervalMs);
+  const status = connectionStatus(error, data?.status);
   const [showSettings, setShowSettings] = useState(false);
 
   return (
@@ -151,13 +153,12 @@ export const Sidebar: React.FC = () => {
         </div>
 
         {/* Live status readout */}
-        {data && (
-          <div className="sidebar-status">
+        <div className="sidebar-status" role="status" data-status={status}>
             <div className="status-row">
               <div className="status-dot" />
-              <span>Live</span>
+              <span>{status}</span>
             </div>
-            <div className="status-readout">
+            {data && !error && <div className="status-readout">
               <div className="status-readout-row">
                 <span>version</span>
                 <span>{data.version}</span>
@@ -170,9 +171,8 @@ export const Sidebar: React.FC = () => {
                 <span>poll</span>
                 <span>{(intervalMs / 1000).toFixed(0)}s</span>
               </div>
-            </div>
-          </div>
-        )}
+            </div>}
+        </div>
       </aside>
     </>
   );

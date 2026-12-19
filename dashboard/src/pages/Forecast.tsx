@@ -209,22 +209,7 @@ export default function Forecast() {
             {chartData.length > 0 ? (
               <ResponsiveContainer width="100%" height={340}>
                 <AreaChart data={chartData} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
-                  <defs>
-                    {/* Use --info (slate blue) for historical, --signal (orange) for predicted */}
-                    <linearGradient id="areaActual" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%"  stopColor="var(--info)" stopOpacity={0.28} />
-                      <stop offset="95%" stopColor="var(--info)" stopOpacity={0} />
-                    </linearGradient>
-                    <linearGradient id="areaPredicted" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%"  stopColor="var(--signal)" stopOpacity={0.25} />
-                      <stop offset="95%" stopColor="var(--signal)" stopOpacity={0} />
-                    </linearGradient>
-                    <linearGradient id="areaCI" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%"  stopColor="var(--signal)" stopOpacity={0.1} />
-                      <stop offset="95%" stopColor="var(--signal)" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(33,41,50,0.8)" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" />
                   <XAxis dataKey="name" tick={{ fill: 'var(--text-muted)', fontSize: 11 }} />
                   <YAxis domain={[0, 100]} tick={{ fill: 'var(--text-muted)', fontSize: 11 }} unit="%" />
                   <Tooltip
@@ -237,7 +222,7 @@ export default function Forecast() {
                     dataKey="actual"
                     name="Historical"
                     stroke="var(--info)"
-                    fill="url(#areaActual)"
+                    fill="var(--ok-dim)"
                     strokeWidth={2}
                     dot={{ fill: 'var(--info)', r: 4 }}
                     connectNulls
@@ -249,7 +234,7 @@ export default function Forecast() {
                         dataKey="high"
                         name="CI High"
                         stroke="none"
-                        fill="url(#areaCI)"
+                        fill="var(--warn-dim)"
                         connectNulls
                       />
                       <Area
@@ -257,7 +242,7 @@ export default function Forecast() {
                         dataKey="predicted"
                         name="Predicted"
                         stroke="var(--signal)"
-                        fill="url(#areaPredicted)"
+                        fill="var(--info-dim)"
                         strokeWidth={2}
                         strokeDasharray="6 3"
                         dot={{ fill: 'var(--signal)', r: 5 }}
@@ -268,7 +253,7 @@ export default function Forecast() {
                         dataKey="low"
                         name="CI Low"
                         stroke="none"
-                        fill="url(#areaCI)"
+                        fill="var(--warn-dim)"
                         connectNulls
                       />
                       <ReferenceLine

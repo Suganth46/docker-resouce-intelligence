@@ -157,9 +157,9 @@ export default function Overview() {
                           fontSize: 11,
                           fontWeight: 600,
                           letterSpacing: '0.04em',
-                          background: 'rgba(120,120,140,0.18)',
+                          background: 'var(--panel-soft)',
                           color: 'var(--text-muted)',
-                          border: '1px solid rgba(120,120,140,0.3)',
+                          border: '1px solid var(--line-strong)',
                         }}
                       >
                         <IconStopped size={11} /> stopped

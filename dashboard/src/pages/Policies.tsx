@@ -32,7 +32,7 @@ function RuleRow({ rule, idx }: { rule: PolicyRule; idx: number }) {
       </td>
       <td>
         <code style={{
-          background: 'rgba(255,122,50,0.06)',
+          background: 'var(--signal-dim)',
           padding: '3px 8px',
           borderRadius: 'var(--radius-sm)',
           fontSize: 12,
@@ -70,8 +70,8 @@ function PolicyCard({ policy }: { policy: Policy }) {
         className="card-header"
         style={{
           background: isGlobal
-            ? 'rgba(108,142,191,0.08)'
-            : 'rgba(63,184,118,0.06)',
+            ? 'var(--info-dim)'
+            : 'var(--ok-dim)',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -170,7 +170,7 @@ export default function Policies() {
               style={{
                 marginBottom: 24,
                 padding: '14px 20px',
-                background: 'rgba(108,142,191,0.06)',
+                background: 'var(--info-dim)',
                 border: '1px solid var(--line)',
                 borderRadius: 'var(--radius-md)',
                 fontSize: 13,

@@ -170,7 +170,7 @@ export default function Recommendations() {
                 style={{
                   marginBottom: 24,
                   padding: '10px 16px',
-                  background: 'rgba(108,142,191,0.06)',
+                  background: 'var(--info-dim)',
                   border: '1px solid var(--line)',
                   borderRadius: 'var(--radius-md)',
                   fontSize: 12,

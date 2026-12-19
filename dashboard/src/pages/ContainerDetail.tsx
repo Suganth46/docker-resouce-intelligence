@@ -38,7 +38,7 @@ function TrendChart({ container, metric }: { container: ContainerMetrics; metric
   return (
     <ResponsiveContainer width="100%" height={180}>
       <LineChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: -20 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="rgba(33,41,50,0.8)" />
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" />
         <XAxis dataKey="t" tick={{ fill: 'var(--text-muted)', fontSize: 11 }} />
         <YAxis domain={[0, 100]} tick={{ fill: 'var(--text-muted)', fontSize: 11 }} unit="%" />
         <Tooltip
@@ -96,7 +96,7 @@ export default function ContainerDetail({ container, onClose }: ContainerDetailP
     <div
       style={{
         position: 'fixed', inset: 0, zIndex: 100,
-        background: 'rgba(5,11,24,0.88)',
+        background: 'var(--scrim)',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         padding: 24,
       }}
