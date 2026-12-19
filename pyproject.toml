@@ -50,7 +50,7 @@ dev = [
 perf = ["uvloop>=0.19.0"]
 influxdb = ["influxdb-client>=1.18.0"]
 forecasting = ["statsmodels>=0.14.0"]
-timescaledb = ["asyncpg>=0.29.0"]
+timescaledb = ["psycopg2-binary>=2.9.9"]
 
 [project.urls]
 Homepage = "https://github.com/Suganth46/docker-resouce-intelligence"

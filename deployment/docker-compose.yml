@@ -103,8 +103,7 @@ services:
   #     backend: "timescaledb"
   #     timescaledb_url: "postgresql+psycopg2://dri:secret@timescaledb:5432/dri"
   #
-  # Also install the synchronous driver in the DRI image:
-  #   pip install psycopg2-binary
+  # The agent image includes the synchronous PostgreSQL driver.
   # ---------------------------------------------------------------------------
   timescaledb:
     image: timescale/timescaledb:latest-pg16

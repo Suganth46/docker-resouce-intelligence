@@ -75,3 +75,25 @@ jobs:
 
     - name: Build Dashboard
       run: npm run build
+
+  timescaledb:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: timescale/timescaledb:latest-pg16
+        env:
+          POSTGRES_PASSWORD: ci_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      TIMESCALE_TEST_URL: postgresql://postgres:ci_only@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install ".[dev,timescaledb]"
+      - run: pytest tests/test_timescale.py tests/test_timescale_config.py

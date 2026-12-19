@@ -33,18 +33,13 @@ logger_module = get_logger("main")
 def _create_storage(cfg: StorageConfig) -> StorageBackend:
     """Storage factory: returns the backend selected by config.
 
-    Selection logic:
-      1. TimescaleDB if ``backend == 'timescaledb'`` AND a DSN is provided.
-      2. SQLite (default) otherwise.
-
-    No calling code changes are required when switching backends — both
-    implement :class:`StorageBackend` and expose an identical async interface.
+    Explicit TimescaleDB configuration requires a URL.
     """
-    if cfg.backend == "timescaledb" and cfg.timescaledb_url:
-        from .core.storage_timescale import TimescaleStorage  # lazy import
-        logger_module.info(
-            f"Storage backend: TimescaleDB ({cfg.timescaledb_url!r})"
-        )
+    if cfg.backend == "timescaledb":
+        if not cfg.timescaledb_url or not cfg.timescaledb_url.strip():
+            raise ValueError("timescaledb_url is required for TimescaleDB")
+        from .core.storage_timescale import TimescaleStorage
+        logger_module.info("Storage backend: TimescaleDB")
         return TimescaleStorage(
             dsn=cfg.timescaledb_url,
             retention_hours=cfg.retention_hours,

@@ -46,8 +46,24 @@ The `timescaledb_url` must follow the standard SQLAlchemy PostgreSQL connection 
 Install the synchronous driver selected by the URL above in the same environment as the agent.
 
 ```bash
-python -m pip install psycopg2-binary
+python -m pip install ".[timescaledb]"
 ```
 
 ## Note on Data Migration
 This switch **does not automatically migrate** existing data from SQLite to TimescaleDB. When you restart the agent with TimescaleDB enabled, it will begin collecting and storing new metrics in TimescaleDB. Old metrics in SQLite will remain untouched in your configured `sqlite_path`. If data backfill is required, it must be performed manually.
+
+## Upgrade existing byte counters
+
+Fresh databases use 64-bit byte counters. Before upgrading an existing database,
+back it up, pause writers and allow time for a table rewrite. Run the following
+in the agent database as the table owner, then restart the agent.
+
+```sql
+ALTER TABLE metrics_samples
+  ALTER COLUMN memory_usage TYPE bigint,
+  ALTER COLUMN memory_limit TYPE bigint,
+  ALTER COLUMN net_io_in TYPE bigint,
+  ALTER COLUMN net_io_out TYPE bigint,
+  ALTER COLUMN block_io_read TYPE bigint,
+  ALTER COLUMN block_io_write TYPE bigint;
+```
