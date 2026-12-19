@@ -82,7 +82,7 @@ class WebhookDispatcher:
             open_until = time.monotonic() + self.cooldown_seconds
             self._circuit_open_until[webhook_url] = open_until
             logger.warning(
-                f"Circuit breaker OPEN for {webhook_url} after {count} consecutive "
+                f"Circuit breaker OPEN after {count} consecutive "
                 f"failures — backing off for {self.cooldown_seconds}s"
             )
 
@@ -92,6 +92,7 @@ class WebhookDispatcher:
         event_type: str,
         payload: Dict[str, Any],
         headers: Optional[Dict[str, str]] = None,
+        *, raw: bool = False,
     ) -> bool:
         """
         Dispatch webhook with retries and circuit-breaker protection.
@@ -110,7 +111,7 @@ class WebhookDispatcher:
         # ----------------------------------------------------------------
         if self._is_circuit_open(webhook_url):
             logger.warning(
-                f"Circuit breaker is OPEN for {webhook_url} — skipping dispatch"
+                f"Circuit breaker is OPEN — skipping dispatch"
             )
             return False
 
@@ -135,35 +136,36 @@ class WebhookDispatcher:
                 assert self._session is not None
                 async with self._session.post(
                     webhook_url,
-                    json=webhook_payload,
+                    json=payload if raw else webhook_payload,
+                    allow_redirects=False,
                     headers=default_headers,
                     timeout=aiohttp.ClientTimeout(total=self.timeout),
                 ) as response:
-                    if response.status < 400:
+                    if 200 <= response.status < 300:
                         logger.info(
-                            f"Webhook dispatched successfully: {webhook_url} "
+                            f"Webhook dispatched successfully "
                             f"(event={event_type}, status={response.status})"
                         )
                         self._record_success(webhook_url)
                         return True
                     else:
                         logger.warning(
-                            f"Webhook returned error status {response.status} for {webhook_url}"
+                            f"Webhook returned error status {response.status}"
                         )
             except asyncio.TimeoutError:
                 logger.warning(
-                    f"Webhook timeout (attempt {attempt + 1}/{self.max_retries}) for {webhook_url}"
+                    f"Webhook timeout (attempt {attempt + 1}/{self.max_retries})"
                 )
             except Exception as e:
                 logger.error(
-                    f"Webhook dispatch failed: {str(e)} (attempt {attempt + 1}) for {webhook_url}"
+                    f"Webhook dispatch failed: {type(e).__name__} (attempt {attempt + 1})"
                 )
 
             if attempt < self.max_retries - 1:
                 await asyncio.sleep(2 ** attempt)  # Exponential backoff
 
         logger.error(
-            f"Webhook dispatch failed after {self.max_retries} attempts for {webhook_url}"
+            f"Webhook dispatch failed after {self.max_retries} attempts"
         )
         self._record_failure(webhook_url)
         return False

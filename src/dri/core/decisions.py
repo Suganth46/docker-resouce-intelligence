@@ -74,6 +74,7 @@ class Decisions:
                 await self.record(alert, "pending", parameters=parameters,
                                   expires_at=expires.isoformat())
                 self.pending[str(alert.alert_id)] = (alert, expires, parameters)
+            await self.agent.notifications.send(self.agent.webhook_dispatcher, alert, "pending")
             return
         await self.execute(alert, "policy")
 
