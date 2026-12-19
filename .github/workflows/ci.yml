@@ -97,3 +97,19 @@ jobs:
           python-version: '3.12'
       - run: pip install ".[dev,timescaledb]"
       - run: pytest tests/test_timescale.py tests/test_timescale_config.py
+
+  runtime-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t dri-runtime -f deployment/Dockerfile .
+      - name: Check installed runtime and forecast method
+        run: |
+          docker run --rm -i dri-runtime python - <<'PY'
+          from importlib.util import find_spec
+          import psycopg2
+          from dri.core.forecaster import _HAS_STATSMODELS
+          assert not _HAS_STATSMODELS
+          for package in ("pytest", "black", "mypy", "scipy", "bandit"):
+              assert find_spec(package) is None, package
+          PY
