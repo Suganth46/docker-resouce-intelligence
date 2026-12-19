@@ -414,3 +414,25 @@ async def test_aggregate_surfaces_io_and_pids():
     await storage.close()
 
 
+
+
+async def test_concurrent_reads_do_not_create_windows():
+    from dri.core.aggregator import MetricsAggregator
+
+    storage = AsyncMock()
+    storage.get_recent_metrics.return_value = []
+    aggregator = MetricsAggregator(storage)
+    assert await aggregator.aggregate("unknown") is None
+    assert not aggregator._windows
+
+    async def write():
+        for i in range(100):
+            aggregator.add_metrics(_make_metrics(str(i % 5)))
+            await asyncio.sleep(0)
+
+    async def read():
+        for _ in range(20):
+            assert await aggregator.aggregate_all()
+
+    await asyncio.gather(write(), read())
+    assert len(aggregator._windows) == 5

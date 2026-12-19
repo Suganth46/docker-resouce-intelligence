@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from prometheus_client import generate_latest, REGISTRY
 import asyncio
+from contextlib import nullcontext
 import uvicorn
 
 from ..utils.logger import get_logger
@@ -54,6 +55,16 @@ async def verify_api_key(
                 detail="Invalid or missing API key",
             )
     return x_api_key
+
+
+class AgentServer(uvicorn.Server):
+    """The agent owns process signals across supported Uvicorn versions."""
+
+    def capture_signals(self):
+        return nullcontext()
+
+    def install_signal_handlers(self):
+        pass
 
 
 class DRIAPIServer:
@@ -225,39 +236,17 @@ class DRIAPIServer:
         return app
 
     async def start(self) -> None:
-        """Start the API server in a thread, sharing the running event loop.
-
-        Uses loop.run_in_executor to run uvicorn.run() (the synchronous
-        entrypoint) in a ThreadPoolExecutor thread.  This avoids both:
-          - Nested event loops (asyncio.run() inside a thread)
-          - Blocking asyncio.gather() (await server.serve() deadlocks startup)
-
-        The thread shares the process so uvicorn can reach FastAPI routes
-        which reference the aggregator/storage objects set up in the main loop.
-        """
-        import threading
-
-        logger.info(
-            f"Starting API server on {self.config.api.host}:{self.config.api.port}"
-        )
-
-        def _run_uvicorn() -> None:
-            uvicorn.run(
-                self.app,
-                host=self.config.api.host,
-                port=self.config.api.port,
-                log_level="info",
-                access_log=False,
-            )
-
-        thread = threading.Thread(target=_run_uvicorn, daemon=True, name="uvicorn")
-        thread.start()
-        logger.info("API server thread started")
-
-        # Yield control back to asyncio.gather() so all other coroutines
-        # (collector, aggregator, etc.) can run while uvicorn serves requests.
-        while thread.is_alive():
-            await asyncio.sleep(1)
+        """Serve on the aggregator loop and drain requests before storage closes."""
+        server = AgentServer(uvicorn.Config(
+            self.app, host=self.config.api.host, port=self.config.api.port,
+            access_log=False, timeout_graceful_shutdown=3,
+        ))
+        serving = asyncio.create_task(server.serve())
+        try:
+            await asyncio.shield(serving)
+        finally:
+            server.should_exit = True
+            await serving
 
     def get_app(self) -> FastAPI:
         """Get FastAPI application instance."""
