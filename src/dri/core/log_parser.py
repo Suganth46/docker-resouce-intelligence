@@ -35,7 +35,7 @@ BEARER = re.compile(r"\bBearer\s+[^\s,;\"']+", re.I)
 JWT = re.compile(r"\beyJ[\w-]*\.[\w-]+\.[\w-]+")
 AWS = re.compile(r"\bAKIA[0-9A-Z]{16}\b")
 SECRET = re.compile(
-    r"""(?i)\b(password|passwd|secret|token|api[_-]?key)["']?\s*[:=]\s*(?:"[^"]*(?:"|$)|'[^']*(?:'|$)|Bearer\s+\S+|[^\s,;&}]+)"""
+    r"""(?i)\b([\w-]*?(?:password|passwd|secret|token|api[_-]?key)[\w-]*)["']?\s*[:=]\s*(?:"[^"]*(?:"|$)|'[^']*(?:'|$)|Bearer\s+\S+|[^\s,;&}]+)"""
 )
 
 
@@ -75,6 +75,8 @@ def detect_level(message: str, error_patterns=ERROR_REGEX) -> str:
 
 
 def mask_sensitive(message: str) -> str:
+    message = re.sub(r"(?i)(\b[\w+.-]+://)[^/\s?#@]+@", r"\1<redacted>@", message)
+    message = re.sub(r"(?i)(\bauthorization[\"\x27]?\s*[:=]\s*[\"\x27]?Basic\s+)[^\s,;\"\x27]+", r"\1<redacted>", message)
     message = SECRET.sub(r"\1=<redacted>", message)
     message = BEARER.sub("Bearer <redacted>", message)
     return EMAIL.sub("<email>", AWS.sub("<redacted>", JWT.sub("<redacted>", message)))
