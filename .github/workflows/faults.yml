@@ -19,7 +19,7 @@ jobs:
       - run: pip install .
       - run: python benchmarks/faults.py all > detection.json
       - run: python -c 'import json; print(json.load(open("detection.json"))["summary"])'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: detection
           path: detection.json
