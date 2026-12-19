@@ -1,6 +1,7 @@
 """Tests for Docker Event Tracking (Storage, API routes, and Restart counting)."""
 
 import asyncio
+import json
 import pytest
 from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock
@@ -174,5 +175,36 @@ async def test_restart_count_tracking():
     # Verify event was saved to storage
     events_in_db = await storage.get_recent_events(container_id=cid[:12])
     assert len(events_in_db) == 5
+    await agent._on_docker_event(ContainerEvent(dict(die_data, Action="health_status: unhealthy")))
+    latest = (await storage.get_recent_events(container_id=cid))[0]
+    assert latest.action == "health_status"
+    assert json.loads(latest.attributes)["health_status"] == "unhealthy"
 
     await storage.close()
+
+
+async def test_reconnect_replays_boundary_once_and_keeps_health(monkeypatch):
+    from unittest.mock import AsyncMock
+    from dri.events.listener import DockerEventListener
+
+    first = {"time": 100, "Action": "start"}
+    health = {"time": 100, "Action": "health_status: unhealthy"}
+    last = {"time": 101, "Action": "stop"}
+
+    def interrupted():
+        yield first
+        raise OSError("disconnected")
+
+    client = MagicMock()
+    client.events.side_effect = [interrupted(), OSError(), iter([first, health]), iter([first, health, last])]
+    monkeypatch.setattr(asyncio, "sleep", AsyncMock())
+    listener = DockerEventListener(client)
+    stream = listener.stream_events()
+    try:
+        events = [await asyncio.wait_for(stream.__anext__(), 2) for _ in range(3)]
+        assert [e.action for e in events] == ["start", "health_status", "stop"]
+        assert events[1].attributes == {"health_status": "unhealthy"}
+        assert [c.kwargs["since"] for c in client.events.call_args_list[1:]] == [100] * 3
+        assert asyncio.sleep.await_count == 3
+    finally:
+        await stream.aclose()

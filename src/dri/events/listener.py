@@ -1,6 +1,10 @@
 """Docker event listener for tracking container lifecycle events."""
 
 import asyncio
+import json
+import threading
+import time
+from collections import Counter
 from datetime import datetime, timezone
 from typing import AsyncIterator, Dict, Any, Optional, Callable, List
 import docker
@@ -31,7 +35,10 @@ class ContainerEvent:
         self.actor = event_data.get("Actor", {})
         self.container_id = self.actor.get("ID", "")[:12]
         self.container_name = self.actor.get("Attributes", {}).get("name", "unknown")
-        self.attributes = self.actor.get("Attributes", {})
+        self.attributes = dict(self.actor.get("Attributes", {}))
+        if self.action.startswith("health_status:"):
+            self.attributes["health_status"] = self.action.partition(":")[2].strip()
+            self.action = EventType.HEALTH_STATUS
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert to dictionary."""
@@ -85,87 +92,71 @@ class DockerEventListener:
                 logger.error(f"Event callback failed: {e}")
 
     async def stream_events(self) -> AsyncIterator[ContainerEvent]:
-        """
-        Stream Docker events without blocking the asyncio event loop.
+        """Resume at the last Docker second, discounting already delivered events."""
+        loop = asyncio.get_running_loop()
+        since = int(time.time())
+        delivered = Counter()
+        self._running = True
+        failures = 0
 
-        The Docker SDK's ``client.events()`` returns a blocking HTTP streaming
-        iterator.  Iterating it directly in a coroutine (``for event in
-        stream``) holds the event loop thread and starves every other
-        coroutine (collector, aggregator, etc.).
-
-        Fix: push the blocking iteration into a daemon thread via
-        ``loop.run_in_executor`` and route events back to the async world
-        through an ``asyncio.Queue``.  The coroutine then does a non-blocking
-        ``await queue.get()`` so the event loop stays free between events.
-
-        Yields:
-            ContainerEvent for each interesting container event
-        """
-        loop = asyncio.get_event_loop()
-        queue: asyncio.Queue = asyncio.Queue(maxsize=256)
-
-        _SENTINEL = object()  # signals the thread finished
-
-        def _push_events() -> None:
-            """Run in a thread — iterate the blocking stream and enqueue events."""
+        def produce(queue, start, cancelled):
+            error = None
             try:
                 stream = self.client.events(
-                    filters={"type": "container"},
-                    decode=True,
+                    filters={"type": "container"}, decode=True, since=start
                 )
-                for event_data in stream:
-                    if not self._running:
-                        break
-                    loop.call_soon_threadsafe(queue.put_nowait, event_data)
+                for item in stream:
+                    if cancelled.is_set():
+                        return
+                    # Apply backpressure instead of dropping events on a full queue.
+                    pending = asyncio.run_coroutine_threadsafe(queue.put(item), loop)
+                    while not pending.done():
+                        if cancelled.wait(0.001):
+                            pending.cancel()
+                            return
+                    pending.result()
             except Exception as exc:
-                loop.call_soon_threadsafe(queue.put_nowait, exc)
+                error = exc
             finally:
-                loop.call_soon_threadsafe(queue.put_nowait, _SENTINEL)
-
-        self._running = True
-        consecutive_errors = 0
-        max_consecutive_errors = 5
+                if not cancelled.is_set():
+                    asyncio.run_coroutine_threadsafe(queue.put(error), loop)
 
         while self._running:
-            import threading
-            thread = threading.Thread(target=_push_events, daemon=True,
-                                      name="docker-events")
+            queue = asyncio.Queue(maxsize=256)
+            cancelled = threading.Event()
+            replay = delivered.copy()
+            thread = threading.Thread(
+                target=produce, args=(queue, since, cancelled), daemon=True, name="docker-events"
+            )
             thread.start()
-
             try:
                 while self._running:
                     item = await queue.get()
-
-                    if item is _SENTINEL:
-                        break  # thread finished — restart outer loop
-
-                    if isinstance(item, Exception):
-                        raise item  # re-raise in async context
-
-                    try:
-                        event = ContainerEvent(item)
-                        if event.action in self.INTERESTING_EVENTS:
-                            logger.debug(
-                                f"Docker event: {event.action} ({event.container_id})"
-                            )
-                            yield event
-                            await self._trigger_callbacks(event)
-                    except Exception as e:
-                        logger.error(f"Failed to process event: {e}")
-
-                consecutive_errors = 0
-
-            except Exception as e:
-                consecutive_errors += 1
-                logger.error(
-                    f"Error in event stream: {e} (attempt {consecutive_errors})"
-                )
-                if consecutive_errors >= max_consecutive_errors:
-                    logger.error("Too many consecutive errors, reconnecting...")
-                    await asyncio.sleep(5)
-                    consecutive_errors = 0
-                else:
-                    await asyncio.sleep(min(2 ** consecutive_errors, 30))
+                    if item is None or isinstance(item, Exception):
+                        if item is not None:
+                            logger.warning(f"Docker event stream interrupted: {item}")
+                        break
+                    second = item.get("time", item.get("timeNano", since * 10**9) // 10**9)
+                    if second != since:
+                        since = second
+                        delivered.clear()
+                        replay.clear()
+                    key = json.dumps(item, sort_keys=True)
+                    if replay[key]:
+                        replay[key] -= 1
+                        continue
+                    delivered[key] += 1
+                    failures = 0
+                    event = ContainerEvent(item)
+                    if event.action in self.INTERESTING_EVENTS:
+                        yield event
+                        await self._trigger_callbacks(event)
+            finally:
+                cancelled.set()
+            if self._running:
+                await asyncio.to_thread(thread.join)
+                failures = min(failures + 1, 5)
+                await asyncio.sleep(min(2 ** failures, 30))
 
     def stop(self) -> None:
         """Stop listening to events."""
