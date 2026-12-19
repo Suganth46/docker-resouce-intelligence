@@ -125,8 +125,8 @@ async def get_metrics(
         all_metrics = await aggregator.aggregate_all()
 
         # Filter if container_id specified
-        if container_id and container_id in all_metrics:
-            metrics_list = [all_metrics[container_id]]
+        if container_id is not None:
+            metrics_list = [all_metrics[container_id]] if container_id in all_metrics else []
         else:
             metrics_list = list(all_metrics.values())
 

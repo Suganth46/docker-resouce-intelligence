@@ -2,7 +2,7 @@
 
 import asyncio
 from collections import OrderedDict
-from datetime import datetime
+from ..utils.timestamps import UTCDateTime
 import json
 import logging
 import re
@@ -34,9 +34,11 @@ class ModelAnswer(BaseModel):
     evidence_used: list[str]
 
 
+
+
 class LLMSummary(ModelAnswer):
     model: str
-    generated_at: datetime
+    generated_at: UTCDateTime
     latency_ms: int
 
 
