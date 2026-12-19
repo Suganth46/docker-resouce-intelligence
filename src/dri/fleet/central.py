@@ -15,4 +15,7 @@ def create_app():
         raise ValueError("Expected a SHA-256 operator digest")
     app = FastAPI()
     fleet.install(app, operator)
+    if os.getenv("DRI_FLEET_VIEW_SHA256") or os.getenv("DRI_USERS_FILE"):
+        from .dashboard import install
+        install(app, fleet)
     return app

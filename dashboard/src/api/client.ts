@@ -5,7 +5,11 @@ const BASE = import.meta.env.VITE_API_BASE === ''
   : import.meta.env.VITE_API_BASE ?? 'http://localhost:8000';
 
 async function request<T>(path: string, params?: Record<string, string | number>, method = 'GET'): Promise<T> {
-  const url = new URL(`${BASE}${path}`);
+  const url = new URL(`${BASE}${path}`, window.location.origin);
+  if (import.meta.env.VITE_FLEET === 'true') {
+    const host = sessionStorage.getItem('dri.fleetHost');
+    if (host) url.searchParams.set('host', host);
+  }
   if (params) {
     Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, String(v)));
   }
@@ -321,6 +325,7 @@ export const api = {
     request<RecommendationsData>('/api/v1/recommendations', { lookback_days, safety_margin }),
   forecast: (container_id: string, horizon_hours = 24, metric = 'memory_percent') =>
     request<ForecastData>(`/api/v1/forecast/${container_id}`, { horizon_hours, metric }),
+  hosts: () => request<{ id: string; online: boolean }[]>('/api/v1/fleet/hosts'),
   policies: () =>
     request<PoliciesData>('/api/v1/policies'),
 };

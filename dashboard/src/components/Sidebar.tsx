@@ -91,6 +91,26 @@ function fmtUptime(s: number): string {
   return `${Math.round(s / 60)}m`;
 }
 
+function HostSelector() {
+  const { data, error } = usePolling(api.hosts, 10000);
+  const active = sessionStorage.getItem('dri.fleetHost') ?? '';
+  return <label style={{ padding: 16, display: 'grid', gap: 8 }}>
+    Fleet host
+    <select value={active} onChange={event => {
+      sessionStorage.setItem('dri.fleetHost', event.target.value);
+      window.location.reload();
+    }}>
+      <option value="" disabled>Select a host</option>
+      {data?.map(host => <option key={host.id} value={host.id}>
+        {host.id} · {host.online ? 'Online' : 'Offline'}
+      </option>)}
+    </select>
+    {error && <span role="alert">Host list unavailable</span>}
+    {active && data && !data.find(host => host.id === active)?.online &&
+      <strong role="status" style={{ color: 'var(--crit)' }}>Offline · {active}</strong>}
+  </label>;
+}
+
 export const Sidebar: React.FC = () => {
   const loc = useLocation();
   const { intervalMs } = usePollingInterval();
@@ -114,6 +134,7 @@ export const Sidebar: React.FC = () => {
           </div>
         </div>
 
+        {import.meta.env.VITE_FLEET === 'true' && <HostSelector />}
         {/* Nav links */}
         <nav className="sidebar-nav">
           <div className="nav-label">Navigation</div>

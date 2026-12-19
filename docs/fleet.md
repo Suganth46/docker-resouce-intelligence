@@ -67,3 +67,21 @@ are eligible. The agent refuses other action kinds. Back up the receiver
 databases, including receipt IDs, and preserve command claims on the agent.
 The outbox holds the latest 10,000 observations. Command claims and central
 receipts are retained for replay protection. Monitor disk use.
+
+## Read-only fleet dashboard
+
+Build the dashboard with VITE_FLEET=true. Use a same-origin HTTPS reverse
+proxy that sends /api/ to the central HTTPS listener with certificate and
+hostname verification. Set VITE_API_BASE to that origin. Keep the host sync
+endpoint separate from browser access. Use the team accounts configuration
+from docs/team-access.md or set DRI_FLEET_VIEW_SHA256 to a distinct viewer
+key digest and have the authenticated reverse proxy inject X-Api-Key. Do not
+embed a secret in the browser build.
+
+Select the host in the sidebar. The selection is scoped to one browser tab
+and a switch reloads all views to clear previously displayed data. Every data
+request requires the host query parameter. Host list and session requests are
+global. The receiver is read-only for dashboard clients, including operators.
+Use the approved-restart API with its separate operator credential for changes.
+Hosts have independent SQLite storage and aggregation windows. A receiver
+restart marks all hosts offline until they check in again.
