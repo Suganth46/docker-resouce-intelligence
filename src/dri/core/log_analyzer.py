@@ -6,7 +6,7 @@ import threading
 import re
 import statistics
 from collections import Counter, deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
@@ -265,10 +265,13 @@ class LogAnalyzer:
         with self._lock:
             return self._stats(container_id)
 
-    def _stats(self, container_id):
+    def _stats(self, container_id, *, preview=False):
         now = self.now()
         self._expire(now)
         history = self.history.get(container_id)
+        if preview and history:
+            # Detection replaces candidates and mutates the cooldown map.
+            history = replace(history, cleared=history.cleared.copy())
         result = LogStats()
         if history:
             result.last_error_ts = history.last_error
@@ -378,7 +381,7 @@ class LogAnalyzer:
         lines = errors = dependency_lines = 0
         templates = {}
         with self._lock:
-            stats = self._stats(container_id)
+            stats = self._stats(container_id, preview=True)
             history = self.history.get(container_id)
             if history:
                 start = since.replace(second=0, microsecond=0)
