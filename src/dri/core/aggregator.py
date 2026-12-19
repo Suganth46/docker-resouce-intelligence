@@ -123,6 +123,10 @@ class MetricsAggregator:
     ) -> float:
         """Calculate moving average using hybrid deque+DB samples."""
         samples = await self._get_samples_for_window(container_id, minutes)
+        return self._average(samples, field)
+
+    @staticmethod
+    def _average(samples, field):
         values = [getattr(m, field) for m in samples if getattr(m, field, None) is not None]
         if not values:
             return 0.0
@@ -135,6 +139,10 @@ class MetricsAggregator:
     ) -> float:
         """Calculate memory growth rate using hybrid deque+DB samples."""
         samples = await self._get_samples_for_window(container_id, minutes)
+        return self._growth(samples)
+
+    @staticmethod
+    def _growth(samples):
         pairs = [(m.timestamp, m.memory_percent) for m in samples if m.memory_percent is not None]
 
         if len(pairs) < 2:
@@ -289,18 +297,20 @@ class MetricsAggregator:
         latest = window[-1]
 
         try:
-            # Calculate moving averages using hybrid approach
-            cpu_5m = await self._calculate_moving_average_hybrid(container_id, 5, "cpu_percent")
-            cpu_15m = await self._calculate_moving_average_hybrid(container_id, 15, "cpu_percent")
-            cpu_60m = await self._calculate_moving_average_hybrid(container_id, 60, "cpu_percent")
-
-            mem_5m = await self._calculate_moving_average_hybrid(container_id, 5, "memory_percent")
-            mem_15m = await self._calculate_moving_average_hybrid(container_id, 15, "memory_percent")
-            mem_60m = await self._calculate_moving_average_hybrid(container_id, 60, "memory_percent")
-
-            # Calculate growth rates using hybrid approach
-            growth_1m = await self._calculate_growth_rate_hybrid(container_id, 1)
-            growth_5m = await self._calculate_growth_rate_hybrid(container_id, 5)
+            history = await self._get_samples_for_window(container_id, 60)
+            now = datetime.now(timezone.utc)
+            windows = {
+                minutes: [m for m in history if m.timestamp >= now - timedelta(minutes=minutes)]
+                for minutes in (1, 5, 15, 60)
+            }
+            cpu_5m, cpu_15m, cpu_60m = (
+                self._average(windows[n], "cpu_percent") for n in (5, 15, 60)
+            )
+            mem_5m, mem_15m, mem_60m = (
+                self._average(windows[n], "memory_percent") for n in (5, 15, 60)
+            )
+            growth_1m = self._growth(windows[1])
+            growth_5m = self._growth(windows[5])
 
             # Determine container status from the stopped-at registry.
             status = "stopped" if self.is_container_stopped(container_id) else "running"

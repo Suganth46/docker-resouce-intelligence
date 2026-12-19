@@ -295,6 +295,11 @@ class ResourceRecommender:
 
         samples = await self.storage.get_recent_metrics(container_id, minutes=minutes)
 
+        return await asyncio.to_thread(
+            self._compute, samples, container_id, container_name, lookback_days, safety_margin
+        )
+
+    def _compute(self, samples, container_id, container_name, lookback_days, safety_margin):
         if len(samples) < self.MIN_SAMPLES:
             logger.debug(
                 f"Insufficient samples for {container_id}: "

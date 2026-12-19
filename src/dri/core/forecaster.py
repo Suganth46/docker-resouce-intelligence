@@ -131,6 +131,11 @@ class MetricsForecaster:
         minutes = lookback_days * 24 * 60
         samples = await self.storage.get_recent_metrics(container_id, minutes=minutes)
 
+        return await asyncio.to_thread(
+            self._compute, samples, container_id, horizon_hours, metric, lookback_days
+        )
+
+    def _compute(self, samples, container_id, horizon_hours, metric, lookback_days):
         if len(samples) < MIN_SAMPLES:
             logger.debug(
                 f"Insufficient samples for forecast of {container_id}: "
