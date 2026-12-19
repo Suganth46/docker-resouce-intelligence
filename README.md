@@ -439,8 +439,6 @@ At the default five-second collection interval, seven days of continuous monitor
 
 ## Roadmap
 
-- Live configuration reload
-- InfluxDB export (the current `influxdb` extra installs only the client library)
 - Per-container resource metrics in Prometheus format
 - Smarter automated remediation (auto-apply accepted recommendations)
 - Multi-host support with a central dashboard
@@ -462,3 +460,14 @@ For a first contribution, follow the fork-to-pull-request walkthrough. It includ
 MIT License. See [LICENSE](LICENSE) for details.
 
 ---
+
+### Configuration overrides and live policy updates
+
+The agent reads the file selected by `--config`, then `DRI_CONFIG`, defaulting to
+`config/config.yaml`. Explicit `--api-port` and `--log-level` values take priority
+over `DRI_API_PORT` and `DRI_LOG_LEVEL`, which override the file.
+
+Every five seconds the agent checks for changes to `global_policy`,
+`container_policies` and `alert_renotify_seconds`. Invalid edits leave the
+active policy unchanged and produce an error. Restart for other changes.
+Unknown keys are rejected, including the former unused `influxdb_*` settings.

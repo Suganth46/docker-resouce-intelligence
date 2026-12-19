@@ -51,4 +51,4 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
 EXPOSE 8000
 
 # Run agent
-CMD ["python", "-m", "dri.main", "--config", "/app/config/config.yaml", "--api-port", "8000"]
+CMD ["python", "-m", "dri.main", "--config", "/app/config/config.yaml"]
