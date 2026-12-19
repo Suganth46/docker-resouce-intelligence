@@ -133,7 +133,8 @@ class WebhookDispatcher:
 
         for attempt in range(self.max_retries):
             try:
-                assert self._session is not None
+                if self._session is None:
+                    raise RuntimeError("Session unavailable")
                 async with self._session.post(
                     webhook_url,
                     json=payload if raw else webhook_payload,

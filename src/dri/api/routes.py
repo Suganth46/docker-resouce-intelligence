@@ -540,7 +540,7 @@ async def get_forecast(
                     if _fresh(row.computed_at):
                         return row
                 except Exception:
-                    pass  # malformed cache — fall through to recompute
+                    cached = None
 
         # ----------------------------------------------------------------
         # Synchronous recompute

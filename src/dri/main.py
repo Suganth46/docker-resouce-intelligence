@@ -178,9 +178,8 @@ class DRIAgent:
             self.heal_action = HealAction(self.docker_client, self.webhook_dispatcher)
 
             # API server
-            assert self.storage is not None
-            assert self.aggregator is not None
-            assert self.policy_engine is not None
+            if self.storage is None or self.aggregator is None or self.policy_engine is None:
+                raise RuntimeError("Missing API dependencies")
             self.api_server = DRIAPIServer(
                 self.config,
                 self.storage,
