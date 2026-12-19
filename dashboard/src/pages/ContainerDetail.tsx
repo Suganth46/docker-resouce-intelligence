@@ -1,3 +1,4 @@
+import { Timeline } from '../components/Timeline';
 import { LogEvidence } from '../components/LogEvidence';
 import { useState, useEffect } from 'react';
 import {
@@ -322,6 +323,7 @@ export default function ContainerDetail({ container, onClose }: ContainerDetailP
           </div>
         )}
 
+        <Timeline key={container.container_id + "-timeline"} id={container.container_id} />
         <LogEvidence key={container.container_id} containerId={container.container_id} />
 
         {/* Forecast */}
