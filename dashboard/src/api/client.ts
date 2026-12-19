@@ -25,7 +25,15 @@ async function request<T>(path: string, params?: Record<string, string | number>
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
+interface Breach { limit: number; breaches: number; peak: number; seconds: number }
+export interface Replay { start: string; end: string; gaps: number; gap_seconds: number;
+  cpu_percent: Breach; memory_usage: Breach }
+interface Savings { totals: { cpu_saved_pct: number; memory_saved_bytes: number };
+  rows: { name: string; cpu_saved_pct: number | null; memory_saved_bytes: number | null;
+    confidence: string; coverage: string; container_id: string }[] }
+
 export interface HistoryPoint {
+  memory_usage: number;
   timestamp: string;
   cpu_percent: number;
   memory_percent: number;
@@ -282,6 +290,9 @@ export const api = {
     request<LogsData>(`/api/v1/logs/${encodeURIComponent(container_id)}`, { minutes, limit, ...(level ? { level } : {}) }),
   explain: (container_id: string, window_minutes = 10) =>
     request<ExplainData>(`/api/v1/containers/${encodeURIComponent(container_id)}/explain`, { window_minutes }),
+  savings: () => request<Savings>('/api/v1/insights/savings'),
+  replay: (id: string, cpu_pct: number, memory_bytes: number, minutes: number) =>
+    request<Replay>(`/api/v1/insights/${encodeURIComponent(id)}/replay`, { cpu_pct, memory_bytes, minutes }),
   history: (id: string) =>
     request<HistoryPoint[]>(`/api/v1/metrics/${encodeURIComponent(id)}/history`),
   health: () => request<HealthData>('/api/v1/health'),
