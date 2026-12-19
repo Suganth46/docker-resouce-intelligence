@@ -1,0 +1,37 @@
+# Fleet protocol v1
+
+A central server receives outbound HTTPS requests from collection-only agents.
+The host ID is a stable lowercase DNS label assigned during enrollment. Never
+reuse it for another machine. Container identity is the pair (host ID, short
+Docker ID), never the display name. Keep each host in its own database.
+Commands require the full Docker ID and may target only the authenticated host.
+
+## Exchange
+
+POST /fleet/v1/sync with a bearer credential and a JSON Batch from
+`dri.fleet.protocol`. Each batch contains version 1, host_id and at most 100
+records. Each record carries a stable UUID, kind, container_id, container_name,
+an ISO 8601 timestamp with offset and kind-specific fields. Metrics contain
+the ContainerMetrics counters, events contain action and attributes, logs
+contain a masked message and level, and results contain a command ID and outcome.
+Every empty batch is a heartbeat. Mark a host offline after 30 seconds without
+an accepted exchange. The server returns a Receipt with accepted record UUIDs
+and approved commands. Delete only acknowledged records from the local spool.
+
+## Failure, trust and upgrade behavior
+
+* Agents verify the server certificate and hostname. No HTTP or redirects.
+  Store a distinct random bearer token per host. The server holds SHA-256
+  digests. Overlap old and new digests for rotation, then remove the old one.
+  Reject unknown, mismatched and revoked hosts before writing.
+* Buffer locally in a bounded SQLite FIFO. Drop oldest telemetry when full.
+  Retry failed exchanges with backoff. The server commits the receipt ID
+  and observation together, so replay after a lost response is idempotent.
+* Operators approve a short-lived restart for an exact container. The host
+  persists a claim before acting and reports the outcome. A crash in the gap
+  must leave an uncertain result for manual inspection, never a second restart.
+  Reject expired, cross-host or unsupported commands.
+* Reject unsupported versions and unknown fields. Upgrade the central server
+  first and keep the previous endpoint until hosts drain old queues. Keep the
+  original agent and spool available for rollback. Clock skew can prematurely
+  expire commands, so synchronize all hosts before enrollment.
