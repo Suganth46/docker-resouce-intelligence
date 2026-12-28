@@ -234,10 +234,8 @@ class SQLStorage(StorageBackend):
 
     async def save_metrics(self, metrics: ContainerMetrics) -> None:
         """Save container metrics sample."""
-        async with self.get_session() as session:
-            loop = asyncio.get_running_loop()
-
-            def _save() -> None:
+        def _save() -> None:
+            with self.SessionLocal() as session:
                 sample = MetricsSample(
                     container_id=metrics.container_id,
                     container_name=metrics.container_name,
@@ -255,10 +253,10 @@ class SQLStorage(StorageBackend):
                 session.add(sample)
                 session.commit()
 
-            try:
-                await loop.run_in_executor(None, _save)
-            except Exception as e:
-                logger.error(f"Failed to save metrics: {e}")
+        try:
+            await asyncio.to_thread(_save)
+        except Exception as e:
+            logger.error(f"Failed to save metrics: {e}")
 
     async def get_recent_metrics(
         self,
@@ -289,10 +287,8 @@ class SQLStorage(StorageBackend):
 
     async def save_alert(self, alert: Alert) -> None:
         """Save alert record."""
-        async with self.get_session() as session:
-            loop = asyncio.get_running_loop()
-
-            def _save() -> None:
+        def _save() -> None:
+            with self.SessionLocal() as session:
                 record = AlertRecord(
                     id=alert.alert_id,
                     container_id=alert.container_id,
@@ -308,10 +304,10 @@ class SQLStorage(StorageBackend):
                 session.add(record)
                 session.commit()
 
-            try:
-                await loop.run_in_executor(None, _save)
-            except Exception as e:
-                logger.error(f"Failed to save alert: {e}")
+        try:
+            await asyncio.to_thread(_save)
+        except Exception as e:
+            logger.error(f"Failed to save alert: {e}")
 
     async def get_pending_throttles(self) -> dict:
         return await asyncio.to_thread(read_pending, self.engine, pending_throttles)
@@ -551,10 +547,8 @@ class SQLStorage(StorageBackend):
         """
         Get recent Docker events ordered newest-first with optional container_id filtering.
         """
-        async with self.get_session() as session:
-            loop = asyncio.get_running_loop()
-
-            def _get() -> List[DockerEventRecord]:
+        def _get() -> List[DockerEventRecord]:
+            with self.SessionLocal() as session:
                 query = session.query(DockerEventRecord)
                 if container_id:
                     query = query.filter(DockerEventRecord.container_id == container_id)
@@ -566,7 +560,7 @@ class SQLStorage(StorageBackend):
                     .all(),
                 )
 
-            return await loop.run_in_executor(None, _get)
+        return await asyncio.to_thread(_get)
 
     async def count_events(self, container_id: Optional[str] = None) -> int:
         """Return total number of stored events, optionally filtered by container_id."""
