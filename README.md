@@ -412,7 +412,7 @@ npm run preview   # preview the production build
 The TimescaleDB backend uses synchronous SQLAlchemy with the `postgresql+psycopg2://` URL. Install the `timescaledb` extra (which installs `psycopg2-binary`) in the agent environment. See the [migration guide](docs/timescaledb-migration.md).
 
 ```bash
-pip install ".[timescaledb]"
+pip install -e ".[timescaledb]"
 ```
 
 ### Advanced forecasting (statsmodels)
