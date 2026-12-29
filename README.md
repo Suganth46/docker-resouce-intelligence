@@ -409,10 +409,10 @@ npm run preview   # preview the production build
 
 ### TimescaleDB (production-scale history)
 
-The TimescaleDB backend uses synchronous SQLAlchemy. Install the psycopg2 driver in the agent environment for the documented `postgresql+psycopg2://` URL. The current `timescaledb` package extra installs asyncpg. See the [migration guide](docs/timescaledb-migration.md).
+The TimescaleDB backend uses synchronous SQLAlchemy with the `postgresql+psycopg2://` URL. Install the `timescaledb` extra (which installs `psycopg2-binary`) in the agent environment. See the [migration guide](docs/timescaledb-migration.md).
 
 ```bash
-python -m pip install psycopg2-binary
+pip install -e ".[timescaledb]"
 ```
 
 ### Advanced forecasting (statsmodels)
@@ -458,10 +458,8 @@ At the default five-second collection interval, seven days of continuous monitor
 
 ## Roadmap
 
-- Per-container resource metrics in Prometheus format
 - Smarter automated remediation (auto-apply accepted recommendations)
-- Multi-host support with a central dashboard
-- More notification channels (Slack, email, PagerDuty)
+- More notification channels (email, PagerDuty)
 - Config-driven runtime API URL for the dashboard container
 
 Ideas and contributions are very welcome.
