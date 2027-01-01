@@ -3,7 +3,7 @@
 # Build stage — python:3.11-slim is already in the local Docker cache.
 # numpy, and all other dependencies are installed via pre-built
 # manylinux2014 wheels on linux/amd64, so no gcc/python3-dev is required.
-FROM python:3.11-slim AS builder
+FROM python:3.15-slim AS builder
 
 WORKDIR /build
 
@@ -18,7 +18,7 @@ RUN --mount=type=secret,id=build_ca \
     pip install --no-cache-dir --timeout 120 --user -c runtime-py311.lock ".[timescaledb]"
 
 # Runtime stage
-FROM python:3.11-slim
+FROM python:3.15-slim
 
 WORKDIR /app
 
